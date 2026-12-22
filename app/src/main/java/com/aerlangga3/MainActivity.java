@@ -1,21 +1,25 @@
 package com.aerlangga3;
 
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
-import android.media.ToneGenerator;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -32,80 +36,116 @@ import java.util.Random;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static class RuteSurabaya {
-        final String asal;
-        final String tujuan;
-        final int jarakMeter;
-        final long tarif;
+    private static final String PREFS_NAME = "becak_surabaya_prefs";
+    private static final String KEY_NAME = "char_name";
+    private static final String KEY_MONEY = "money";
+    private static final String KEY_ENERGY = "energy";
+    private static final String KEY_AT_HOME = "at_home";
+    private static final String KEY_HAS_PASSENGER = "has_passenger";
+    private static final String KEY_ROUTE_IDX = "route_idx";
+    private static final String KEY_PROGRESS_M = "progress_m";
 
-        RuteSurabaya(String asal, String tujuan, int jarakMeter, long tarif) {
-            this.asal = asal;
-            this.tujuan = tujuan;
-            this.jarakMeter = jarakMeter;
-            this.tarif = tarif;
+    private static class Route {
+        final String origin;
+        final String destination;
+        final int distanceMeters;
+        final long fare;
+
+        Route(String origin, String destination, int distanceMeters, long fare) {
+            this.origin = origin;
+            this.destination = destination;
+            this.distanceMeters = distanceMeters;
+            this.fare = fare;
         }
     }
 
-    private final List<RuteSurabaya> daftarRute = new ArrayList<>();
+    private final List<Route> routes = new ArrayList<>();
     private final Random random = new Random();
 
-    private EditText etNamaTukangBecak;
-    private TextView tvUang;
-    private TextView tvStatusPerjalanan;
-    private TextView tvRintangan;
-    private TextView tvInfoPenumpang;
-    private Button btnPedal;
-    private Button btnRem;
-    private Button btnKiri;
-    private Button btnKanan;
-    private Button btnAksiPenumpang;
+    // UI Components
+    private EditText etName;
+    private TextView tvDestination;
+    private TextView tvMoney;
+    private TextView tvPedal;
+    private TextView tvTurnLeft;
+    private TextView tvTurnRight;
+    private TextView tvBrake;
+    private TextView tvPickPassenger;
+    private TextView tvEnergy;
+    private TextView tvStatusBanner;
 
-    private MediaPlayer bgmPlayer;
-    private ToneGenerator toneGenerator;
+    // Game State
+    private String characterName = "Pak Kumis";
+    private long money = 0;
+    private int energy = 100;
+    private boolean atHome = false;
+    private boolean hasPassenger = false;
+    private boolean isMoving = false;
+    private String heading = "Lurus";
+    private int currentRouteIndex = 0;
+    private int distanceTraveledMeters = 0;
 
+    // Audio & Loop
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private ToneGenerator toneGen;
     private final Handler gameHandler = new Handler(Looper.getMainLooper());
-    private final Handler rintanganHandler = new Handler(Looper.getMainLooper());
+    private boolean isUpdatingNameFromPrefs = false;
 
-    private long uangTerkumpul = 0L;
-    private boolean adaPenumpang = false;
-    private RuteSurabaya ruteAktif = null;
-    private int jarakTempuhMeter = 0;
+    // Two-finger swipe tracking
+    private boolean twoFingerActive = false;
+    private float twoFingerStartX = 0f;
+    private boolean twoFingerTriggered = false;
 
-    private double kecepatanMeterPerDetik = 0.0;
-    private long waktuKayuhTerakhirMs = 0L;
-    private boolean sedangMengerem = false;
-
-    private String rintanganAktif = null; // "KIRI", "KANAN", atau null
-    private boolean giliranRintanganKanan = true;
-
-    private static final long TIMEOUT_KAYUH_MS = 1400L;
-    private static final long INTERVAL_RINTANGAN_MS = 60_000L; // 1 menit
-
-    private final Runnable gameLoopRunnable = new Runnable() {
+    private final Runnable pedalLoop = new Runnable() {
         @Override
         public void run() {
-            updateGameTick();
-            gameHandler.postDelayed(this, 500L);
-        }
-    };
-
-    private final Runnable rintanganKananRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (rintanganAktif == null) {
-                munculkanRintangan("KANAN");
+            if (!isMoving || atHome) {
+                isMoving = false;
+                return;
             }
-            rintanganHandler.postDelayed(this, INTERVAL_RINTANGAN_MS);
-        }
-    };
-
-    private final Runnable rintanganKiriRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (rintanganAktif == null) {
-                munculkanRintangan("KIRI");
+            if (energy <= 0) {
+                isMoving = false;
+                energy = 0;
+                updateUI();
+                speak("Energi habis! Geser dua jari ke kanan untuk pulang ke rumah.");
+                return;
             }
-            rintanganHandler.postDelayed(this, INTERVAL_RINTANGAN_MS);
+
+            Route r = routes.get(currentRouteIndex);
+            int stepMeters = hasPassenger ? 100 : 125;
+            distanceTraveledMeters = Math.min(r.distanceMeters, distanceTraveledMeters + stepMeters);
+
+            // Konsumsi energi bertahap
+            if (random.nextInt(100) < (hasPassenger ? 35 : 20)) {
+                energy = Math.max(0, energy - 1);
+            }
+
+            // Suasana perkotaan Surabaya sesekali
+            if (random.nextInt(100) < 25) {
+                playCityTone(ToneGenerator.TONE_PROP_BEEP);
+            }
+
+            if (distanceTraveledMeters >= r.distanceMeters) {
+                isMoving = false;
+                if (hasPassenger) {
+                    speak("Tiba di " + r.destination + ". Ketuk dua kali Angkut Penumpang untuk menurunkan penumpang dan menerima tarif.");
+                } else {
+                    speak("Tiba di " + r.origin + ". Siap mengambil penumpang.");
+                }
+            } else {
+                int sisa = r.distanceMeters - distanceTraveledMeters;
+                if (hasPassenger) {
+                    speak("Menuju " + r.destination + ", sisa " + sisa + " meter.");
+                }
+            }
+
+            updateUI();
+            saveState();
+
+            if (isMoving) {
+                gameHandler.postDelayed(this, 1600);
+            }
         }
     };
 
@@ -113,76 +153,78 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        initDaftarRuteSurabaya();
+        initRoutes();
+        loadState();
         initAudio();
         buildProgrammaticUI();
-        setupDoubleTapControls();
-        refreshUI();
+        updateUI();
 
-        waktuKayuhTerakhirMs = System.currentTimeMillis();
-        gameHandler.postDelayed(gameLoopRunnable, 500L);
-
-        // Jadwal rintangan: 1 menit pertama belok kanan, 1 menit berikutnya belok kiri (berulang tiap 1 menit)
-        rintanganHandler.postDelayed(rintanganKananRunnable, INTERVAL_RINTANGAN_MS);
-        rintanganHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                rintanganHandler.postDelayed(rintanganKiriRunnable, INTERVAL_RINTANGAN_MS);
-            }
-        }, INTERVAL_RINTANGAN_MS / 2);
+        speak("Selamat datang di audio game Becak Surabaya, " + characterName + ".");
     }
 
-    private void initDaftarRuteSurabaya() {
-        daftarRute.add(new RuteSurabaya("Wonokromo", "Terminal Joyoboyo", 500, 20000));
-        daftarRute.add(new RuteSurabaya("Joyoboyo", "Wonokromo", 500, 20000));
-        daftarRute.add(new RuteSurabaya("Joyoboyo", "Tunjungan Plaza", 1000, 30000));
-        daftarRute.add(new RuteSurabaya("Tunjungan Plaza", "Joyoboyo", 1000, 30000));
-        daftarRute.add(new RuteSurabaya("Wonokromo", "Delta Plaza", 1000, 35000));
-        daftarRute.add(new RuteSurabaya("Delta Plaza", "Wonokromo", 1000, 35000));
-        daftarRute.add(new RuteSurabaya("Wonokromo", "Tanjung Perak", 2000, 50000));
-        daftarRute.add(new RuteSurabaya("Tanjung Perak", "Wonokromo", 2000, 50000));
-        daftarRute.add(new RuteSurabaya("Tunjungan Plaza", "Tanjung Perak", 1000, 25000));
-        daftarRute.add(new RuteSurabaya("Tanjung Perak", "Tunjungan Plaza", 1000, 25000));
+    private void initRoutes() {
+        routes.add(new Route("Wonokromo", "Terminal Joyoboyo", 500, 20000));
+        routes.add(new Route("Joyoboyo", "Wonokromo", 500, 20000));
+        routes.add(new Route("Joyoboyo", "Tunjungan Plaza", 1000, 30000));
+        routes.add(new Route("Tunjungan Plaza", "Joyoboyo", 1000, 30000));
+        routes.add(new Route("Wonokromo", "Delta Plaza", 1000, 35000));
+        routes.add(new Route("Delta Plaza", "Wonokromo", 1000, 35000));
+        routes.add(new Route("Wonokromo", "Tanjung Perak", 2000, 50000));
+        routes.add(new Route("Tanjung Perak", "Wonokromo", 2000, 50000));
+        routes.add(new Route("Tunjungan Plaza", "Tanjung Perak", 1000, 25000));
+        routes.add(new Route("Tanjung Perak", "Tunjungan Plaza", 1000, 25000));
     }
 
     private void initAudio() {
-        toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+        try {
+            toneGen = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
+        } catch (Exception ignored) {
+            toneGen = null;
+        }
 
-        // Opsional: jika file res/raw/kota_surabaya.mp3 tersedia, putar sebagai latar belakang MP3 perkotaan
-        int resId = getResources().getIdentifier("kota_surabaya", "raw", getPackageName());
-        if (resId != 0) {
-            bgmPlayer = MediaPlayer.create(this, resId);
-            if (bgmPlayer != null) {
-                bgmPlayer.setLooping(true);
-                bgmPlayer.setVolume(0.45f, 0.45f);
-                bgmPlayer.start();
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                int res = tts.setLanguage(new Locale("id", "ID"));
+                ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED);
+            }
+        });
+    }
+
+    private void playCityTone(int toneType) {
+        if (toneGen != null) {
+            try {
+                toneGen.startTone(toneType, 120);
+            } catch (Exception ignored) {
             }
         }
     }
 
-    private void playAudioCue(int toneType) {
-        if (toneGenerator != null) {
-            try {
-                toneGenerator.startTone(toneType, 140);
-            } catch (Exception ignored) {
-            }
+    private void speak(String text) {
+        if (ttsReady && tts != null) {
+            Bundle params = new Bundle();
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "becak_utt");
         }
     }
 
     private void buildProgrammaticUI() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#101820"));
-        root.setLayoutParams(new FrameLayout.LayoutParams(
+        root.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // 1. Bagian Atas: EditText Nama Tukang Becak (kiri) + Nominal Uang (kanan atas)
+        // Intercept 2-finger swipe anywhere on screen
+        root.setOnTouchListener((v, event) -> handleTwoFingerTouch(event));
+
+        int pad = dp(10);
+
+        // --- TOP BAR (Kiri: Edit Nama, Tengah: Tujuan, Kanan: Uang) ---
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(12), dp(12), dp(12), dp(12));
-        topBar.setBackgroundColor(Color.parseColor("#1B2838"));
+        topBar.setPadding(pad, dp(28), pad, pad);
         FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -190,342 +232,435 @@ public class MainActivity extends AppCompatActivity {
         );
         root.addView(topBar, topParams);
 
-        etNamaTukangBecak = new EditText(this);
-        etNamaTukangBecak.setHint("Nama Tukang Becak");
-        etNamaTukangBecak.setText("Cak Slamet");
-        etNamaTukangBecak.setTextColor(Color.WHITE);
-        etNamaTukangBecak.setHintTextColor(Color.LTGRAY);
-        etNamaTukangBecak.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        etNamaTukangBecak.setSingleLine(true);
-        etNamaTukangBecak.setBackground(createCardDrawable("#26384D", 10));
-        etNamaTukangBecak.setPadding(dp(10), dp(8), dp(10), dp(8));
-        LinearLayout.LayoutParams etParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        etParams.rightMargin = dp(8);
-        topBar.addView(etNamaTukangBecak, etParams);
+        etName = new EditText(this);
+        etName.setHint("Nama karakter");
+        etName.setTextColor(Color.WHITE);
+        etName.setHintTextColor(Color.LTGRAY);
+        etName.setBackgroundColor(Color.parseColor("#1E2D3D"));
+        etName.setPadding(dp(8), dp(8), dp(8), dp(8));
+        etName.setSingleLine(true);
+        etName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        etName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        etName.setContentDescription("Edit nama karakter");
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        nameParams.rightMargin = dp(6);
+        topBar.addView(etName, nameParams);
 
-        tvUang = new TextView(this);
-        tvUang.setTextColor(Color.parseColor("#FFD166"));
-        tvUang.setTextSize(15f);
-        tvUang.setTypeface(Typeface.DEFAULT_BOLD);
-        tvUang.setBackground(createCardDrawable("#26384D", 10));
-        tvUang.setPadding(dp(12), dp(10), dp(12), dp(10));
-        topBar.addView(tvUang, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        tvDestination = makePadView("Tujuan: -", "#223843", 13);
+        tvDestination.setContentDescription("Tujuan penumpang");
+        LinearLayout.LayoutParams destParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f);
+        destParams.rightMargin = dp(6);
+        topBar.addView(tvDestination, destParams);
 
-        // 2. Panel Informasi Status & Penumpang (di bawah topBar)
-        LinearLayout infoPanel = new LinearLayout(this);
-        infoPanel.setOrientation(LinearLayout.VERTICAL);
-        infoPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        infoPanel.setPadding(dp(12), dp(8), dp(12), dp(8));
-        FrameLayout.LayoutParams infoParams = new FrameLayout.LayoutParams(
+        tvMoney = makePadView("Rp0", "#1B4332", 13);
+        tvMoney.setContentDescription("Nominal uang terkumpul");
+        LinearLayout.LayoutParams moneyParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        topBar.addView(tvMoney, moneyParams);
+
+        // Status banner kecil di bawah topBar
+        tvStatusBanner = new TextView(this);
+        tvStatusBanner.setTextColor(Color.parseColor("#F4D35E"));
+        tvStatusBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvStatusBanner.setGravity(Gravity.CENTER);
+        tvStatusBanner.setPadding(pad, dp(4), pad, dp(4));
+        FrameLayout.LayoutParams bannerParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP
         );
-        infoParams.topMargin = dp(76);
-        root.addView(infoPanel, infoParams);
+        bannerParams.topMargin = dp(82);
+        root.addView(tvStatusBanner, bannerParams);
 
-        tvInfoPenumpang = new TextView(this);
-        tvInfoPenumpang.setTextColor(Color.parseColor("#A8DADC"));
-        tvInfoPenumpang.setTextSize(14f);
-        tvInfoPenumpang.setGravity(Gravity.CENTER);
-        infoPanel.addView(tvInfoPenumpang);
+        // --- TENGAH LAYAR: PEDAL (Double-tap jalan maju) ---
+        tvPedal = makePadView("PEDAL\n(Ketuk 2x Maju)", "#2B59C3", 20);
+        tvPedal.setContentDescription("Perintah pedal, ketuk dua kali untuk berjalan maju");
+        FrameLayout.LayoutParams pedalParams = new FrameLayout.LayoutParams(dp(185), dp(130), Gravity.CENTER);
+        root.addView(tvPedal, pedalParams);
+        attachDoubleTap(tvPedal, this::onPedalDoubleTap);
 
-        tvStatusPerjalanan = new TextView(this);
-        tvStatusPerjalanan.setTextColor(Color.WHITE);
-        tvStatusPerjalanan.setTextSize(14f);
-        tvStatusPerjalanan.setTypeface(Typeface.DEFAULT_BOLD);
-        tvStatusPerjalanan.setGravity(Gravity.CENTER);
-        infoPanel.addView(tvStatusPerjalanan);
+        // --- KIRI LAYAR: BELOK KIRI (Double-tap belok kiri) ---
+        tvTurnLeft = makePadView("BELOK\nKIRI\n(2x)", "#3A5A40", 15);
+        tvTurnLeft.setContentDescription("Perintah belok kiri, ketuk dua kali untuk belok kiri");
+        FrameLayout.LayoutParams leftParams = new FrameLayout.LayoutParams(dp(95), dp(150), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        leftParams.leftMargin = pad;
+        root.addView(tvTurnLeft, leftParams);
+        attachDoubleTap(tvTurnLeft, this::onTurnLeftDoubleTap);
 
-        tvRintangan = new TextView(this);
-        tvRintangan.setTextColor(Color.parseColor("#FF6B6B"));
-        tvRintangan.setTextSize(14f);
-        tvRintangan.setTypeface(Typeface.DEFAULT_BOLD);
-        tvRintangan.setGravity(Gravity.CENTER);
-        infoPanel.addView(tvRintangan);
+        // --- KANAN LAYAR: BELOK KANAN (Double-tap belok kanan) ---
+        tvTurnRight = makePadView("BELOK\nKANAN\n(2x)", "#3A5A40", 15);
+        tvTurnRight.setContentDescription("Perintah belok kanan, ketuk dua kali untuk belok kanan");
+        FrameLayout.LayoutParams rightParams = new FrameLayout.LayoutParams(dp(95), dp(150), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        rightParams.rightMargin = pad;
+        root.addView(tvTurnRight, rightParams);
+        attachDoubleTap(tvTurnRight, this::onTurnRightDoubleTap);
 
-        btnAksiPenumpang = new Button(this);
-        btnAksiPenumpang.setTextColor(Color.BLACK);
-        btnAksiPenumpang.setBackground(createCardDrawable("#06D6A0", 12));
-        btnAksiPenumpang.setPadding(dp(14), dp(6), dp(14), dp(6));
-        LinearLayout.LayoutParams aksiParams = new LinearLayout.LayoutParams(
+        // --- BOTTOM BAR (Bawah Kiri: Rem, Bawah Tengah: Angkut Penumpang, Bawah Kanan: Energi %) ---
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER_VERTICAL);
+        bottomBar.setPadding(pad, pad, pad, dp(24));
+        FrameLayout.LayoutParams bottomParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                Gravity.BOTTOM
         );
-        aksiParams.topMargin = dp(6);
-        btnAksiPenumpang.setOnClickListener(new View.OnClickListener() {
+        root.addView(bottomBar, bottomParams);
+
+        tvBrake = makePadView("REM\n(2x Stop)", "#9B2226", 14);
+        tvBrake.setContentDescription("Perintah rem, ketuk dua kali untuk berhenti");
+        LinearLayout.LayoutParams brakeParams = new LinearLayout.LayoutParams(0, dp(92), 1.0f);
+        brakeParams.rightMargin = dp(6);
+        bottomBar.addView(tvBrake, brakeParams);
+        attachDoubleTap(tvBrake, this::onBrakeDoubleTap);
+
+        tvPickPassenger = makePadView("ANGKUT\nPENUMPANG\n(2x)", "#D97706", 13);
+        tvPickPassenger.setContentDescription("Perintah angkut penumpang, ketuk dua kali agar penumpang naik");
+        LinearLayout.LayoutParams pickParams = new LinearLayout.LayoutParams(0, dp(92), 1.3f);
+        pickParams.rightMargin = dp(6);
+        bottomBar.addView(tvPickPassenger, pickParams);
+        attachDoubleTap(tvPickPassenger, this::onPassengerDoubleTap);
+
+        tvEnergy = makePadView("ENERGI\n100%", "#264653", 14);
+        tvEnergy.setContentDescription("Persentase energi tukang becak");
+        LinearLayout.LayoutParams energyParams = new LinearLayout.LayoutParams(0, dp(92), 1.0f);
+        bottomBar.addView(tvEnergy, energyParams);
+
+        // Listener nama karakter
+        etName.setText(characterName);
+        etName.addTextChangedListener(new TextWatcher() {
             @Override
-            public void onClick(View v) {
-                handleAksiPenumpang();
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (isUpdatingNameFromPrefs) return;
+                characterName = s.toString().trim().isEmpty() ? "Tukang Becak" : s.toString().trim();
+                saveState();
             }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
         });
-        infoPanel.addView(btnAksiPenumpang, aksiParams);
-
-        // 3. Tengah Layar: Perintah PEDAL (Ketuk dua kali untuk mengayuh)
-        btnPedal = createControlButton("PEDAL\n(Ketuk 2x untuk mengayuh)", "#118AB2", dp(190), dp(110));
-        FrameLayout.LayoutParams pedalParams = new FrameLayout.LayoutParams(
-                dp(190), dp(110), Gravity.CENTER
-        );
-        root.addView(btnPedal, pedalParams);
-
-        // 4. Bagian Kiri Layar: BELOK KIRI (Ketuk dua kali untuk belok kiri)
-        btnKiri = createControlButton("BELOK KIRI\n(Ketuk 2x)", "#F77F00", dp(125), dp(110));
-        FrameLayout.LayoutParams kiriParams = new FrameLayout.LayoutParams(
-                dp(125), dp(110), Gravity.LEFT | Gravity.CENTER_VERTICAL
-        );
-        kiriParams.leftMargin = dp(10);
-        root.addView(btnKiri, kiriParams);
-
-        // 5. Pojok Kanan Layar: BELOK KANAN (Ketuk dua kali untuk belok kanan)
-        btnKanan = createControlButton("BELOK KANAN\n(Ketuk 2x)", "#F77F00", dp(125), dp(110));
-        FrameLayout.LayoutParams kananParams = new FrameLayout.LayoutParams(
-                dp(125), dp(110), Gravity.RIGHT | Gravity.CENTER_VERTICAL
-        );
-        kananParams.rightMargin = dp(10);
-        root.addView(btnKanan, kananParams);
-
-        // 6. Bawah Tengah Layar: REM (Ketuk dua kali untuk berhenti)
-        btnRem = createControlButton("REM\n(Ketuk 2x untuk berhenti)", "#EF476F", dp(210), dp(95));
-        FrameLayout.LayoutParams remParams = new FrameLayout.LayoutParams(
-                dp(210), dp(95), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-        );
-        remParams.bottomMargin = dp(18);
-        root.addView(btnRem, remParams);
 
         setContentView(root);
     }
 
-    private Button createControlButton(String text, String hexColor, int width, int height) {
-        Button btn = new Button(this);
-        btn.setText(text);
-        btn.setTextColor(Color.WHITE);
-        btn.setTextSize(13f);
-        btn.setTypeface(Typeface.DEFAULT_BOLD);
-        btn.setGravity(Gravity.CENTER);
-        btn.setBackground(createCardDrawable(hexColor, 16));
-        btn.setLayoutParams(new FrameLayout.LayoutParams(width, height));
-        return btn;
+    private TextView makePadView(String text, String bgHex, int sp) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.WHITE);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackgroundColor(Color.parseColor(bgHex));
+        tv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        return tv;
     }
 
-    private GradientDrawable createCardDrawable(String hexColor, int radiusDp) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(Color.parseColor(hexColor));
-        gd.setCornerRadius(dp(radiusDp));
-        return gd;
-    }
-
-    private void setupDoubleTapControls() {
-        attachDoubleTap(btnPedal, new Runnable() {
+    private void attachDoubleTap(View view, Runnable onDoubleTap) {
+        GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
-            public void run() {
-                onDoubleTapPedal();
+            public boolean onDown(MotionEvent e) {
+                return true;
             }
-        });
 
-        attachDoubleTap(btnRem, new Runnable() {
-            @Override
-            public void run() {
-                onDoubleTapRem();
-            }
-        });
-
-        attachDoubleTap(btnKiri, new Runnable() {
-            @Override
-            public void run() {
-                onDoubleTapBelok("KIRI");
-            }
-        });
-
-        attachDoubleTap(btnKanan, new Runnable() {
-            @Override
-            public void run() {
-                onDoubleTapBelok("KANAN");
-            }
-        });
-    }
-
-    private void attachDoubleTap(View target, final Runnable action) {
-        final GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDoubleTap(MotionEvent e) {
-                action.run();
+                onDoubleTap.run();
                 return true;
             }
         });
-
-        target.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                detector.onTouchEvent(event);
-                return true;
-            }
-        });
+        view.setOnTouchListener((v, event) -> detector.onTouchEvent(event));
     }
 
-    private void handleAksiPenumpang() {
-        if (!adaPenumpang) {
-            ruteAktif = daftarRute.get(random.nextInt(daftarRute.size()));
-            adaPenumpang = true;
-            jarakTempuhMeter = 0;
-            sedangMengerem = false;
-            playAudioCue(ToneGenerator.TONE_PROP_ACK);
-            Toast.makeText(this,
-                    "Penumpang naik: " + ruteAktif.asal + " -> " + ruteAktif.tujuan,
-                    Toast.LENGTH_SHORT).show();
-        } else {
-            if (!sudahSampaiTujuan()) {
-                playAudioCue(ToneGenerator.TONE_PROP_NACK);
-                Toast.makeText(this,
-                        "Penumpang belum bisa turun! Masih dalam perjalanan ke " + ruteAktif.tujuan,
-                        Toast.LENGTH_SHORT).show();
-            } else {
-                uangTerkumpul += ruteAktif.tarif;
-                String tarifFmt = formatRupiah(ruteAktif.tarif);
-                adaPenumpang = false;
-                ruteAktif = null;
-                jarakTempuhMeter = 0;
-                kecepatanMeterPerDetik = 0.0;
-                playAudioCue(ToneGenerator.TONE_PROP_BEEP2);
-                Toast.makeText(this,
-                        "Penumpang turun! Ongkos masuk: " + tarifFmt,
-                        Toast.LENGTH_LONG).show();
+    private boolean handleTwoFingerTouch(MotionEvent event) {
+        int pointerCount = event.getPointerCount();
+        int action = event.getActionMasked();
+
+        if (pointerCount >= 2 && (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_DOWN)) {
+            twoFingerActive = true;
+            twoFingerTriggered = false;
+            twoFingerStartX = (event.getX(0) + event.getX(1)) / 2f;
+            return true;
+        }
+
+        if (twoFingerActive && pointerCount >= 2 && action == MotionEvent.ACTION_MOVE && !twoFingerTriggered) {
+            float currentX = (event.getX(0) + event.getX(1)) / 2f;
+            float deltaX = currentX - twoFingerStartX;
+            float threshold = dp(110);
+
+            if (deltaX > threshold) {
+                twoFingerTriggered = true;
+                onSwipeTwoFingersRightHome();
+                return true;
+            } else if (deltaX < -threshold) {
+                twoFingerTriggered = true;
+                onSwipeTwoFingersLeftPullBecak();
+                return true;
             }
         }
-        refreshUI();
+
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || pointerCount < 2) {
+            twoFingerActive = false;
+            twoFingerTriggered = false;
+        }
+        return false;
     }
 
-    private void onDoubleTapPedal() {
-        sedangMengerem = false;
-        waktuKayuhTerakhirMs = System.currentTimeMillis();
-        kecepatanMeterPerDetik = Math.min(80.0, kecepatanMeterPerDetik + 25.0);
-        playAudioCue(ToneGenerator.TONE_PROP_BEEP);
-        refreshUI();
-    }
+    // --- AKSI PERINTAH ---
 
-    private void onDoubleTapRem() {
-        if (adaPenumpang && !sudahSampaiTujuan()) {
-            playAudioCue(ToneGenerator.TONE_PROP_NACK);
-            Toast.makeText(this,
-                    "Becak belum bisa berhenti sebelum tercapai tujuannya (" + ruteAktif.tujuan + ")!",
-                    Toast.LENGTH_SHORT).show();
+    private void onPedalDoubleTap() {
+        if (atHome) {
+            speak("Becak masih di rumah. Geser dua jari ke kiri untuk menarik becak kembali.");
             return;
         }
-        sedangMengerem = true;
-        kecepatanMeterPerDetik = 0.0;
-        playAudioCue(ToneGenerator.TONE_PROP_PROMPT);
-        Toast.makeText(this, "Becak direm & berhenti.", Toast.LENGTH_SHORT).show();
-        refreshUI();
+        if (energy <= 0) {
+            speak("Energi habis. Geser dua jari ke kanan untuk pulang ke rumah.");
+            return;
+        }
+        if (!isMoving) {
+            isMoving = true;
+            playCityTone(ToneGenerator.TONE_PROP_ACK);
+            speak("Becak berjalan maju.");
+            gameHandler.removeCallbacks(pedalLoop);
+            gameHandler.post(pedalLoop);
+            updateUI();
+        }
     }
 
-    private void onDoubleTapBelok(String arah) {
-        playAudioCue(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD);
-        if (rintanganAktif != null) {
-            if (rintanganAktif.equals(arah)) {
-                rintanganAktif = null;
-                Toast.makeText(this, "Rintangan terlewati! Belok " + arah + " berhasil.", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(this, "Salah arah! Rintangan meminta belok " + rintanganAktif, Toast.LENGTH_SHORT).show();
+    private void onTurnLeftDoubleTap() {
+        if (atHome) {
+            speak("Sedang di rumah.");
+            return;
+        }
+        heading = "Belok Kiri";
+        playCityTone(ToneGenerator.TONE_PROP_BEEP2);
+        speak("Becak belok kiri.");
+        updateUI();
+    }
+
+    private void onTurnRightDoubleTap() {
+        if (atHome) {
+            speak("Sedang di rumah.");
+            return;
+        }
+        heading = "Belok Kanan";
+        playCityTone(ToneGenerator.TONE_PROP_BEEP2);
+        speak("Becak belok kanan.");
+        updateUI();
+    }
+
+    private void onBrakeDoubleTap() {
+        isMoving = false;
+        gameHandler.removeCallbacks(pedalLoop);
+        playCityTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD);
+        speak("Rem ditekan, becak berhenti.");
+        updateUI();
+    }
+
+    private void onPassengerDoubleTap() {
+        if (atHome) {
+            speak("Tidak bisa angkut penumpang saat di rumah. Geser dua jari ke kiri untuk menarik becak.");
+            return;
+        }
+        Route currentRoute = routes.get(currentRouteIndex);
+
+        if (hasPassenger) {
+            // Cek apakah sudah sampai tujuan
+            if (distanceTraveledMeters < currentRoute.distanceMeters) {
+                int sisa = currentRoute.distanceMeters - distanceTraveledMeters;
+                speak("Masih ada penumpang. Perjalanan ke " + currentRoute.destination + " masih sisa " + sisa + " meter.");
+                return;
             }
+            // Turunkan penumpang & terima ongkos
+            money += currentRoute.fare;
+            hasPassenger = false;
+            isMoving = false;
+            gameHandler.removeCallbacks(pedalLoop);
+
+            String msg = "Penumpang turun di " + currentRoute.destination + ". Ongkos " + formatRupiah(currentRoute.fare) + " diterima.";
+            speak(msg);
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+
+            // Siapkan rute berikutnya dari lokasi saat ini
+            currentRouteIndex = pickNextRouteFrom(currentRoute.destination);
+            distanceTraveledMeters = 0;
+            saveState();
+            updateUI();
         } else {
-            Toast.makeText(this, "Becak belok " + arah, Toast.LENGTH_SHORT).show();
+            // Ambil penumpang baru
+            hasPassenger = true;
+            distanceTraveledMeters = 0;
+            Route r = routes.get(currentRouteIndex);
+            String msg = "Penumpang naik di " + r.origin + ". Tujuan " + r.destination + ", jarak " + r.distanceMeters + " meter, tarif " + formatRupiah(r.fare) + ".";
+            speak(msg);
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            saveState();
+            updateUI();
         }
-        refreshUI();
     }
 
-    private void munculkanRintangan(String arah) {
-        rintanganAktif = arah;
-        playAudioCue(ToneGenerator.TONE_CDMA_PIP);
-        Toast.makeText(this, "Rintangan! Ketuk 2x BELOK " + arah, Toast.LENGTH_SHORT).show();
-        refreshUI();
-    }
-
-    private void updateGameTick() {
-        long now = System.currentTimeMillis();
-        boolean tidakMengayuh = (now - waktuKayuhTerakhirMs) > TIMEOUT_KAYUH_MS;
-
-        if (tidakMengayuh && !sedangMengerem) {
-            kecepatanMeterPerDetik = 0.0;
-        }
-
-        if (adaPenumpang && ruteAktif != null && kecepatanMeterPerDetik > 0.0) {
-            int deltaMeter = (int) Math.round(kecepatanMeterPerDetik * 0.5);
-            jarakTempuhMeter = Math.min(ruteAktif.jarakMeter, jarakTempuhMeter + deltaMeter);
-            if (sudahSampaiTujuan()) {
-                kecepatanMeterPerDetik = 0.0;
-                playAudioCue(ToneGenerator.TONE_PROP_BEEP2);
-                Toast.makeText(this,
-                        "Sampai tujuan " + ruteAktif.tujuan + "! Silakan turunkan penumpang.",
-                        Toast.LENGTH_LONG).show();
+    private int pickNextRouteFrom(String origin) {
+        List<Integer> candidates = new ArrayList<>();
+        for (int i = 0; i < routes.size(); i++) {
+            if (routes.get(i).origin.equalsIgnoreCase(origin)) {
+                candidates.add(i);
             }
         }
-
-        refreshUI();
-    }
-
-    private boolean sudahSampaiTujuan() {
-        return adaPenumpang && ruteAktif != null && jarakTempuhMeter >= ruteAktif.jarakMeter;
-    }
-
-    private void refreshUI() {
-        String nama = etNamaTukangBecak.getText().toString().trim();
-        if (nama.isEmpty()) {
-            nama = "Tukang Becak";
+        if (candidates.isEmpty()) {
+            return random.nextInt(routes.size());
         }
+        return candidates.get(random.nextInt(candidates.size()));
+    }
 
-        tvUang.setText(formatRupiah(uangTerkumpul));
+    private void onSwipeTwoFingersRightHome() {
+        if (hasPassenger) {
+            speak("Tidak bisa pulang saat masih ada penumpang.");
+            return;
+        }
+        isMoving = false;
+        gameHandler.removeCallbacks(pedalLoop);
+        atHome = true;
+        saveState();
+        updateUI();
+        speak("Pulang ke rumah. Pilih tidur, minum, makan, atau mandi.");
 
-        if (!adaPenumpang || ruteAktif == null) {
-            tvInfoPenumpang.setText(nama + " belum membawa penumpang (Surabaya)");
-            tvStatusPerjalanan.setText("Status: Menunggu penumpang");
-            btnAksiPenumpang.setText("Angkut Penumpang");
-            btnAksiPenumpang.setEnabled(true);
+        String[] options = {"Tidur (+40% energi)", "Minum (+15% energi)", "Makan (+30% energi)", "Mandi (+20% energi)"};
+        new AlertDialog.Builder(this)
+                .setTitle("Di Rumah - " + characterName)
+                .setItems(options, (dialog, which) -> {
+                    int gain = 0;
+                    String actionName = "";
+                    switch (which) {
+                        case 0:
+                            gain = 40;
+                            actionName = "Tidur";
+                            break;
+                        case 1:
+                            gain = 15;
+                            actionName = "Minum";
+                            break;
+                        case 2:
+                            gain = 30;
+                            actionName = "Makan";
+                            break;
+                        case 3:
+                            gain = 20;
+                            actionName = "Mandi";
+                            break;
+                    }
+                    energy = Math.min(100, energy + gain);
+                    saveState();
+                    updateUI();
+                    speak(characterName + " selesai " + actionName + ". Energi sekarang " + energy + " persen.");
+                })
+                .setCancelable(true)
+                .show();
+    }
+
+    private void onSwipeTwoFingersLeftPullBecak() {
+        atHome = false;
+        saveState();
+        updateUI();
+        speak(characterName + " menarik becak kembali ke jalanan Surabaya.");
+    }
+
+    private void updateUI() {
+        Route r = routes.get(currentRouteIndex);
+
+        if (atHome) {
+            tvDestination.setText("Di Rumah");
+        } else if (hasPassenger) {
+            tvDestination.setText("Tujuan: " + r.destination + "\n(" + distanceTraveledMeters + "/" + r.distanceMeters + " m)");
         } else {
-            tvInfoPenumpang.setText(nama + " membawa penumpang: " + ruteAktif.asal + " -> " + ruteAktif.tujuan);
-            String statusGerak = (kecepatanMeterPerDetik > 0) ? "Mengayuh" : "Berhenti (Kayuh pedal 2x!)";
-            tvStatusPerjalanan.setText("Jarak: " + jarakTempuhMeter + "m / " + ruteAktif.jarakMeter + "m | " + statusGerak);
-
-            if (sudahSampaiTujuan()) {
-                btnAksiPenumpang.setText("Turunkan Penumpang (" + formatRupiah(ruteAktif.tarif) + ")");
-                btnAksiPenumpang.setEnabled(true);
-            } else {
-                btnAksiPenumpang.setText("Dalam Perjalanan (Belum Bisa Turun)");
-                btnAksiPenumpang.setEnabled(false);
-            }
+            tvDestination.setText("Cari Penumpang\n(" + r.origin + ")");
         }
 
-        if (rintanganAktif != null) {
-            tvRintangan.setText("RINTANGAN: Ketuk 2x BELOK " + rintanganAktif + "!");
+        tvMoney.setText(formatRupiah(money));
+        tvEnergy.setText("ENERGI\n" + energy + "%");
+
+        if (hasPassenger) {
+            tvPickPassenger.setText("ADA PENUMPANG\n(Turun: 2x)");
+            tvPickPassenger.setBackgroundColor(Color.parseColor("#6C757D"));
         } else {
-            tvRintangan.setText("Rintangan: Aman (muncul tiap 1 menit: Kanan / Kiri)");
+            tvPickPassenger.setText("ANGKUT\nPENUMPANG\n(2x)");
+            tvPickPassenger.setBackgroundColor(Color.parseColor("#D97706"));
         }
+
+        String status = (atHome ? "STATUS: DI RUMAH" : (isMoving ? "STATUS: MELAJU" : "STATUS: BERHENTI"))
+                + " | Arah: " + heading
+                + " | Rute: " + r.origin + " -> " + r.destination + " (" + formatRupiah(r.fare) + ")";
+        tvStatusBanner.setText(status);
     }
 
-    private String formatRupiah(long nominal) {
+    private String formatRupiah(long amount) {
         NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
         nf.setMaximumFractionDigits(0);
-        return nf.format(nominal).replace("Rp", "Rp");
+        return nf.format(amount);
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
+    }
+
+    // --- PENYIMPANAN OTOMATIS ---
+
+    private void saveState() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        prefs.edit()
+                .putString(KEY_NAME, characterName)
+                .putLong(KEY_MONEY, money)
+                .putInt(KEY_ENERGY, energy)
+                .putBoolean(KEY_AT_HOME, atHome)
+                .putBoolean(KEY_HAS_PASSENGER, hasPassenger)
+                .putInt(KEY_ROUTE_IDX, currentRouteIndex)
+                .putInt(KEY_PROGRESS_M, distanceTraveledMeters)
+                .apply();
+    }
+
+    private void loadState() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        characterName = prefs.getString(KEY_NAME, "Pak Kumis");
+        money = prefs.getLong(KEY_MONEY, 0L);
+        energy = prefs.getInt(KEY_ENERGY, 100);
+        atHome = prefs.getBoolean(KEY_AT_HOME, false);
+        hasPassenger = prefs.getBoolean(KEY_HAS_PASSENGER, false);
+        currentRouteIndex = prefs.getInt(KEY_ROUTE_IDX, 0);
+        distanceTraveledMeters = prefs.getInt(KEY_PROGRESS_M, 0);
+
+        if (currentRouteIndex < 0 || currentRouteIndex >= routes.size()) {
+            currentRouteIndex = 0;
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        isMoving = false;
+        gameHandler.removeCallbacks(pedalLoop);
+        saveState();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        saveState();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        gameHandler.removeCallbacksAndMessages(null);
-        rintanganHandler.removeCallbacksAndMessages(null);
-        if (bgmPlayer != null) {
-            bgmPlayer.stop();
-            bgmPlayer.release();
-            bgmPlayer = null;
+        isMoving = false;
+        gameHandler.removeCallbacks(pedalLoop);
+        saveState();
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
         }
-        if (toneGenerator != null) {
-            toneGenerator.release();
-            toneGenerator = null;
+        if (toneGen != null) {
+            toneGen.release();
         }
     }
 }
+ 
