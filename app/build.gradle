@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.aerlangga1'
+    namespace 'com.aerlangga2'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.aerlangga"
+        applicationId "com.aerlangga2"
         minSdk 24
         targetSdk 34
         versionCode 1
