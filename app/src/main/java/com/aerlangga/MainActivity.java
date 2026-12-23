@@ -10,7 +10,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -24,8 +23,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
 public class MainActivity extends AppCompatActivity implements TextToSpeech.OnInitListener {
@@ -50,6 +51,30 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             "Stasiun Gubeng"
     );
 
+    // Item sembako (key -> harga)
+    private static final Map<String, Long> GROCERY_PRICES = new LinkedHashMap<>();
+    static {
+        GROCERY_PRICES.put("Garam", 5_000L);
+        GROCERY_PRICES.put("Gula Pasir", 10_000L);
+        GROCERY_PRICES.put("Minyak Goreng 1L", 12_000L);
+        GROCERY_PRICES.put("Beras 1kg", 15_000L);
+        GROCERY_PRICES.put("Cabai", 10_000L);
+        GROCERY_PRICES.put("Bawang Putih & Merah", 10_000L);
+        GROCERY_PRICES.put("Daging Ayam 1 Ekor", 20_000L);
+        GROCERY_PRICES.put("Telur Ayam", 2_000L);
+        GROCERY_PRICES.put("Sayur Mayur", 10_000L);
+        GROCERY_PRICES.put("Bubuk Kopi Hitam", 5_000L);
+    }
+
+    private static final List<String> DISH_NAMES = Arrays.asList(
+            "Nasi Goreng Telur",
+            "Nasi Ayam Pedas",
+            "Nasi Sambal Telur",
+            "Sayur Asem",
+            "Sayur Sop",
+            "Soto Ayam"
+    );
+
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private final Random random = new Random();
@@ -57,7 +82,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     // State game
     private String driverName = "Cak Mad";
-    private long money = 0L;
+    private long money = 50_000L; // Modal awal agar bisa langsung coba belanja/memasak
     private String currentLocation = "Wonokromo";
 
     // Penumpang aktif
@@ -67,27 +92,34 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private long currentFare = 0L;
 
     // Status rumah tukang becak
-    private int energy = 100;      // Tidur
-    private int hunger = 80;       // Makan & Memasak
-    private int cleanliness = 80;  // Mandi
-    private int rawIngredients = 2;// Bahan masak
-    private int cookedMeals = 1;   // Makanan siap santap
+    private int energy = 100;
+    private int hunger = 80;
+    private int cleanliness = 80;
 
-    // UI references (dibuat murni via Java)
+    // Stok bahan di dapur
+    private final Map<String, Integer> pantry = new LinkedHashMap<>();
+    // Stok masakan siap santap
+    private final Map<String, Integer> cookedDishes = new LinkedHashMap<>();
+    private int readyCoffee = 0;
+
+    // UI references
     private TextView tvHeader;
     private TextView tvStats;
+    private TextView tvPantrySummary;
     private TextView tvPassengerStatus;
     private TextView tvNarration;
     private Button btnPickup;
     private Button btnDropoff;
-    private LinearLayout locationContainer;
     private LinearLayout homePanel;
+    private LinearLayout groceryPanel;
     private boolean isHomeOpen = false;
+    private boolean isGroceryOpen = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        initInventory();
         loadPrefs();
         tts = new TextToSpeech(this, this);
 
@@ -97,10 +129,26 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         speak("Selamat datang di Audio Game Becak Surabaya. " + driverName + " siap mengayuh di " + currentLocation + ".");
     }
 
+    private void initInventory() {
+        for (String item : GROCERY_PRICES.keySet()) {
+            pantry.put(item, 0);
+        }
+        // Bekal awal minimal
+        pantry.put("Beras 1kg", 1);
+        pantry.put("Telur Ayam", 2);
+        pantry.put("Minyak Goreng 1L", 1);
+        pantry.put("Garam", 1);
+        pantry.put("Bawang Putih & Merah", 1);
+
+        for (String dish : DISH_NAMES) {
+            cookedDishes.put(dish, 0);
+        }
+    }
+
     private void loadPrefs() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         driverName = prefs.getString(KEY_DRIVER_NAME, "Cak Mad");
-        money = prefs.getLong(KEY_MONEY, 0L);
+        money = prefs.getLong(KEY_MONEY, 50_000L);
     }
 
     private void savePrefs() {
@@ -117,7 +165,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(36, 48, 36, 64);
+        root.setPadding(32, 44, 32, 64);
         scroll.addView(root);
 
         tvHeader = new TextView(this);
@@ -127,81 +175,105 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         root.addView(tvHeader);
 
         tvStats = new TextView(this);
-        tvStats.setTextSize(15f);
+        tvStats.setTextSize(14f);
         tvStats.setTextColor(Color.parseColor("#E0E6ED"));
-        tvStats.setPadding(0, 12, 0, 16);
+        tvStats.setPadding(0, 10, 0, 10);
         root.addView(tvStats);
+
+        tvPantrySummary = new TextView(this);
+        tvPantrySummary.setTextSize(13f);
+        tvPantrySummary.setTextColor(Color.parseColor("#A8DADC"));
+        tvPantrySummary.setBackgroundColor(Color.parseColor("#181E2A"));
+        tvPantrySummary.setPadding(20, 16, 20, 16);
+        root.addView(tvPantrySummary);
 
         tvPassengerStatus = new TextView(this);
         tvPassengerStatus.setTextSize(15f);
         tvPassengerStatus.setTextColor(Color.parseColor("#06D6A0"));
         tvPassengerStatus.setBackgroundColor(Color.parseColor("#1D2330"));
-        tvPassengerStatus.setPadding(24, 20, 24, 20);
+        tvPassengerStatus.setPadding(20, 18, 20, 18);
+        LinearLayout.LayoutParams psParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        psParams.topMargin = 12;
+        tvPassengerStatus.setLayoutParams(psParams);
         root.addView(tvPassengerStatus);
 
         tvNarration = new TextView(this);
         tvNarration.setTextSize(15f);
         tvNarration.setTextColor(Color.parseColor("#F8F9FA"));
         tvNarration.setBackgroundColor(Color.parseColor("#252C3D"));
-        tvNarration.setPadding(24, 20, 24, 20);
+        tvNarration.setPadding(20, 18, 20, 18);
         LinearLayout.LayoutParams narParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        narParams.topMargin = 16;
+        narParams.topMargin = 12;
         tvNarration.setLayoutParams(narParams);
         root.addView(tvNarration);
 
-        // Baris tombol aksi utama
+        // Baris tombol angkut & turun
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rowParams.topMargin = 24;
+        rowParams.topMargin = 20;
         actionRow.setLayoutParams(rowParams);
 
         btnPickup = makeButton("Angkut Penumpang", "#118AB2");
-        LinearLayout.LayoutParams bParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        bParams.rightMargin = 10;
-        btnPickup.setLayoutParams(bParams);
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        b1.rightMargin = 8;
+        btnPickup.setLayoutParams(b1);
         btnPickup.setOnClickListener(v -> pickupPassenger());
 
         btnDropoff = makeButton("Turunkan & Tagih", "#06D6A0");
-        LinearLayout.LayoutParams b2Params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        b2Params.leftMargin = 10;
-        btnDropoff.setLayoutParams(b2Params);
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        b2.leftMargin = 8;
+        btnDropoff.setLayoutParams(b2);
         btnDropoff.setOnClickListener(v -> dropoffPassenger());
 
         actionRow.addView(btnPickup);
         actionRow.addView(btnDropoff);
         root.addView(actionRow);
 
-        // Tombol Nama Karakter & Rumah
+        // Baris nama karakter, rumah, toko sembako
         LinearLayout utilRow = new LinearLayout(this);
         utilRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams uParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        uParams.topMargin = 14;
+        uParams.topMargin = 12;
         utilRow.setLayoutParams(uParams);
 
-        Button btnRename = makeButton("Ganti Nama Tukang Becak", "#8D99AE");
+        Button btnRename = makeButton("Nama", "#8D99AE");
         LinearLayout.LayoutParams rParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        rParams.rightMargin = 10;
+        rParams.rightMargin = 6;
         btnRename.setLayoutParams(rParams);
         btnRename.setOnClickListener(v -> showRenameDialog());
 
-        Button btnHome = makeButton("Rumah Tukang Becak", "#EF476F");
+        Button btnHome = makeButton("Rumah", "#EF476F");
         LinearLayout.LayoutParams hParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        hParams.leftMargin = 10;
+        hParams.leftMargin = 6;
+        hParams.rightMargin = 6;
         btnHome.setLayoutParams(hParams);
         btnHome.setOnClickListener(v -> toggleHomePanel());
 
+        Button btnGrocery = makeButton("Toko Sembako", "#F77F00");
+        LinearLayout.LayoutParams gParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        gParams.leftMargin = 6;
+        btnGrocery.setLayoutParams(gParams);
+        btnGrocery.setOnClickListener(v -> toggleGroceryPanel());
+
         utilRow.addView(btnRename);
         utilRow.addView(btnHome);
+        utilRow.addView(btnGrocery);
         root.addView(utilRow);
 
-        // Panel Rumah (Tidur, Makan, Mandi, Memasak)
+        // Panel Rumah
         homePanel = buildHomePanel();
         homePanel.setVisibility(View.GONE);
         root.addView(homePanel);
+
+        // Panel Toko Sembako
+        groceryPanel = buildGroceryPanel();
+        groceryPanel.setVisibility(View.GONE);
+        root.addView(groceryPanel);
 
         // Daftar Tujuan Surabaya
         TextView tvDestTitle = new TextView(this);
@@ -209,21 +281,17 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         tvDestTitle.setTextSize(17f);
         tvDestTitle.setTypeface(Typeface.DEFAULT_BOLD);
         tvDestTitle.setTextColor(Color.parseColor("#FFD166"));
-        tvDestTitle.setPadding(0, 32, 0, 14);
+        tvDestTitle.setPadding(0, 28, 0, 12);
         root.addView(tvDestTitle);
-
-        locationContainer = new LinearLayout(this);
-        locationContainer.setOrientation(LinearLayout.VERTICAL);
-        root.addView(locationContainer);
 
         for (String loc : LOCATIONS) {
             Button btnLoc = makeButton("Kayuh ke " + loc, "#2B354B");
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = 12;
+            lp.bottomMargin = 10;
             btnLoc.setLayoutParams(lp);
             btnLoc.setOnClickListener(v -> travelTo(loc));
-            locationContainer.addView(btnLoc);
+            root.addView(btnLoc);
         }
 
         return scroll;
@@ -233,65 +301,97 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(Color.parseColor("#1F2636"));
-        panel.setPadding(24, 24, 24, 24);
+        panel.setPadding(20, 20, 20, 20);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        p.topMargin = 18;
+        p.topMargin = 14;
         panel.setLayoutParams(p);
 
         TextView title = new TextView(this);
-        title.setText("RUMAH " + driverName.toUpperCase(Locale.ROOT));
+        title.setText("RUMAH TUKANG BECAK");
         title.setTextColor(Color.parseColor("#FFD166"));
         title.setTextSize(16f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         panel.addView(title);
 
-        LinearLayout grid1 = new LinearLayout(this);
-        grid1.setOrientation(LinearLayout.HORIZONTAL);
-        grid1.setPadding(0, 14, 0, 10);
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setPadding(0, 12, 0, 10);
 
         Button btnSleep = makeButton("Tidur", "#3A86FF");
         LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp1.rightMargin = 8;
+        lp1.rightMargin = 6;
         btnSleep.setLayoutParams(lp1);
         btnSleep.setOnClickListener(v -> doSleep());
 
-        Button btnEat = makeButton("Makan", "#06D6A0");
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp2.leftMargin = 8;
-        btnEat.setLayoutParams(lp2);
-        btnEat.setOnClickListener(v -> doEat());
-
-        grid1.addView(btnSleep);
-        grid1.addView(btnEat);
-        panel.addView(grid1);
-
-        LinearLayout grid2 = new LinearLayout(this);
-        grid2.setOrientation(LinearLayout.HORIZONTAL);
-
         Button btnBath = makeButton("Mandi", "#4CC9F0");
-        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp3.rightMargin = 8;
-        btnBath.setLayoutParams(lp3);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.leftMargin = 6;
+        btnBath.setLayoutParams(lp2);
         btnBath.setOnClickListener(v -> doBath());
 
-        Button btnCook = makeButton("Memasak", "#F77F00");
-        LinearLayout.LayoutParams lp4 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp4.leftMargin = 8;
-        btnCook.setLayoutParams(lp4);
-        btnCook.setOnClickListener(v -> doCook());
+        row1.addView(btnSleep);
+        row1.addView(btnBath);
+        panel.addView(row1);
 
-        grid2.addView(btnBath);
-        grid2.addView(btnCook);
-        panel.addView(grid2);
-
-        Button btnBuyGroceries = makeButton("Beli Bahan Masak (Rp15.000)", "#6C757D");
-        LinearLayout.LayoutParams lp5 = new LinearLayout.LayoutParams(
+        Button btnEat = makeButton("Makan Masakan / Seduh Kopi", "#06D6A0");
+        LinearLayout.LayoutParams lpEat = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp5.topMargin = 12;
-        btnBuyGroceries.setLayoutParams(lp5);
-        btnBuyGroceries.setOnClickListener(v -> buyGroceries());
-        panel.addView(btnBuyGroceries);
+        lpEat.bottomMargin = 14;
+        btnEat.setLayoutParams(lpEat);
+        btnEat.setOnClickListener(v -> showEatDialog());
+        panel.addView(btnEat);
+
+        TextView cookTitle = new TextView(this);
+        cookTitle.setText("Dapur — Pilih Masakan:");
+        cookTitle.setTextColor(Color.parseColor("#FFD166"));
+        cookTitle.setTextSize(14f);
+        cookTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        cookTitle.setPadding(0, 0, 0, 8);
+        panel.addView(cookTitle);
+
+        for (String dish : DISH_NAMES) {
+            Button btnCook = makeButton("Masak: " + dish, "#8338EC");
+            LinearLayout.LayoutParams lpDish = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lpDish.bottomMargin = 8;
+            btnCook.setLayoutParams(lpDish);
+            btnCook.setOnClickListener(v -> cookDish(dish));
+            panel.addView(btnCook);
+        }
+
+        return panel;
+    }
+
+    private LinearLayout buildGroceryPanel() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Color.parseColor("#2A2118"));
+        panel.setPadding(20, 20, 20, 20);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        p.topMargin = 14;
+        panel.setLayoutParams(p);
+
+        TextView title = new TextView(this);
+        title.setText("TOKO SEMBAKO (Klik 1x = Ambil 1 Item & Potong Saldo)");
+        title.setTextColor(Color.parseColor("#FFD166"));
+        title.setTextSize(15f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, 10);
+        panel.addView(title);
+
+        for (Map.Entry<String, Long> entry : GROCERY_PRICES.entrySet()) {
+            String item = entry.getKey();
+            long price = entry.getValue();
+            Button btnItem = makeButton("Ambil " + item + " — " + formatRupiah(price), "#9B5DE5");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = 8;
+            btnItem.setLayoutParams(lp);
+            btnItem.setOnClickListener(v -> takeGroceryItem(item, price));
+            panel.addView(btnItem);
+        }
 
         return panel;
     }
@@ -300,26 +400,177 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         Button btn = new Button(this);
         btn.setText(text);
         btn.setTextColor(Color.WHITE);
-        btn.setTextSize(14f);
+        btn.setTextSize(13f);
         btn.setAllCaps(false);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor(hexColor));
-        bg.setCornerRadius(18f);
+        bg.setCornerRadius(16f);
         btn.setBackground(bg);
-        btn.setPadding(20, 24, 20, 24);
+        btn.setPadding(16, 20, 16, 20);
         return btn;
+    }
+
+    private void takeGroceryItem(String item, long price) {
+        if (money < price) {
+            String msg = "Saldo tidak cukup untuk mengambil " + item + " seharga " + formatRupiah(price) + ".";
+            setNarration(msg);
+            speak(msg);
+            return;
+        }
+
+        money -= price;
+        savePrefs();
+
+        if ("Bubuk Kopi Hitam".equals(item)) {
+            readyCoffee++;
+        } else {
+            int cur = pantry.containsKey(item) ? pantry.get(item) : 0;
+            pantry.put(item, cur + 1);
+        }
+
+        String msg = driverName + " mengambil 1 " + item + ". Saldo terpotong " + formatRupiah(price)
+                + ", sisa uang " + formatRupiah(money) + ".";
+        setNarration(msg);
+        speak(msg);
+        refreshUI();
+    }
+
+    private Map<String, Integer> getRecipe(String dish) {
+        Map<String, Integer> req = new LinkedHashMap<>();
+        switch (dish) {
+            case "Nasi Goreng Telur":
+                req.put("Beras 1kg", 1);
+                req.put("Telur Ayam", 1);
+                req.put("Minyak Goreng 1L", 1);
+                req.put("Garam", 1);
+                req.put("Bawang Putih & Merah", 1);
+                break;
+            case "Nasi Ayam Pedas":
+                req.put("Beras 1kg", 1);
+                req.put("Daging Ayam 1 Ekor", 1);
+                req.put("Cabai", 1);
+                req.put("Bawang Putih & Merah", 1);
+                req.put("Minyak Goreng 1L", 1);
+                break;
+            case "Nasi Sambal Telur":
+                req.put("Beras 1kg", 1);
+                req.put("Telur Ayam", 1);
+                req.put("Cabai", 1);
+                req.put("Bawang Putih & Merah", 1);
+                req.put("Garam", 1);
+                break;
+            case "Sayur Asem":
+                req.put("Sayur Mayur", 1);
+                req.put("Cabai", 1);
+                req.put("Garam", 1);
+                req.put("Gula Pasir", 1);
+                break;
+            case "Sayur Sop":
+                req.put("Sayur Mayur", 1);
+                req.put("Bawang Putih & Merah", 1);
+                req.put("Garam", 1);
+                req.put("Gula Pasir", 1);
+                break;
+            case "Soto Ayam":
+                req.put("Daging Ayam 1 Ekor", 1);
+                req.put("Bawang Putih & Merah", 1);
+                req.put("Garam", 1);
+                req.put("Minyak Goreng 1L", 1);
+                break;
+            default:
+                break;
+        }
+        return req;
+    }
+
+    private void cookDish(String dish) {
+        Map<String, Integer> req = getRecipe(dish);
+        List<String> missing = new ArrayList<>();
+
+        for (Map.Entry<String, Integer> entry : req.entrySet()) {
+            int have = pantry.containsKey(entry.getKey()) ? pantry.get(entry.getKey()) : 0;
+            if (have < entry.getValue()) {
+                missing.add(entry.getKey());
+            }
+        }
+
+        if (!missing.isEmpty()) {
+            String missingStr = String.join(", ", missing);
+            String msg = driverName + " tidak bisa memasak " + dish + " karena bahan di dapur habis: "
+                    + missingStr + ". Silakan pergi ke Toko Sembako.";
+            setNarration(msg);
+            speak(msg);
+            return;
+        }
+
+        for (Map.Entry<String, Integer> entry : req.entrySet()) {
+            int have = pantry.get(entry.getKey());
+            pantry.put(entry.getKey(), have - entry.getValue());
+        }
+
+        int curDish = cookedDishes.containsKey(dish) ? cookedDishes.get(dish) : 0;
+        cookedDishes.put(dish, curDish + 1);
+
+        String msg = driverName + " selesai memasak " + dish + ". Siap disantap di rumah.";
+        setNarration(msg);
+        speak(msg);
+        refreshUI();
+    }
+
+    private void showEatDialog() {
+        List<String> options = new ArrayList<>();
+        for (String dish : DISH_NAMES) {
+            int count = cookedDishes.get(dish);
+            if (count > 0) {
+                options.add(dish + " (" + count + ")");
+            }
+        }
+        if (readyCoffee > 0) {
+            options.add("Kopi Hitam (" + readyCoffee + ")");
+        }
+
+        if (options.isEmpty()) {
+            String msg = "Belum ada masakan atau kopi siap santap. Masak dulu di dapur atau belanja di Toko Sembako.";
+            setNarration(msg);
+            speak(msg);
+            return;
+        }
+
+        String[] arr = options.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Pilih Makanan / Minuman")
+                .setItems(arr, (dialog, which) -> {
+                    String chosen = arr[which];
+                    if (chosen.startsWith("Kopi Hitam")) {
+                        readyCoffee--;
+                        energy = Math.min(100, energy + 25);
+                        String msg = driverName + " menyeruput kopi hitam. Energi bertambah.";
+                        setNarration(msg);
+                        speak(msg);
+                    } else {
+                        String dishName = chosen.substring(0, chosen.lastIndexOf(" ("));
+                        cookedDishes.put(dishName, cookedDishes.get(dishName) - 1);
+                        hunger = Math.min(100, hunger + 40);
+                        energy = Math.min(100, energy + 10);
+                        String msg = driverName + " menyantap " + dishName + ". Perut kenyang dan tenaga pulih.";
+                        setNarration(msg);
+                        speak(msg);
+                    }
+                    refreshUI();
+                })
+                .show();
     }
 
     private void pickupPassenger() {
         if (hasPassenger) {
             String msg = driverName + " tidak bisa angkut penumpang lagi karena sedang mengangkut "
-                    + passengerName + " ke " + destination + ". Turunkan dulu penumpang yang ada.";
+                    + passengerName + " ke " + destination + ".";
             setNarration(msg);
             speak(msg);
             return;
         }
         if (energy < 15) {
-            String msg = driverName + " terlalu lelah. Pulang ke rumah untuk tidur dulu.";
+            String msg = driverName + " terlalu lelah. Pulang ke rumah untuk tidur atau minum kopi.";
             setNarration(msg);
             speak(msg);
             return;
@@ -332,14 +583,12 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         String[] names = {"Bu Siti", "Pak Joko", "Mbak Rina", "Mas Arif", "Cak Slamet", "Bu Yanti"};
         passengerName = names[random.nextInt(names.length)];
 
-        // Tarif bervariasi Rp10.000 - Rp100.000 (kelipatan Rp5.000)
-        int steps = random.nextInt(19); // 0..18
+        int steps = random.nextInt(19);
         currentFare = 10_000L + (steps * 5_000L);
         hasPassenger = true;
 
         String msg = passengerName + " naik becak di " + currentLocation
-                + " dengan tujuan " + destination + ". Tarif " + formatRupiah(currentFare)
-                + ". Silakan kayuh menuju " + destination + ".";
+                + " tujuan " + destination + ". Tarif " + formatRupiah(currentFare) + ".";
         setNarration(msg);
         speak(msg);
         refreshUI();
@@ -347,15 +596,13 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private void dropoffPassenger() {
         if (!hasPassenger) {
-            String msg = "Belum ada penumpang di becak. Tekan Angkut Penumpang terlebih dahulu.";
+            String msg = "Belum ada penumpang di becak.";
             setNarration(msg);
             speak(msg);
             return;
         }
-
         if (!currentLocation.equals(destination)) {
-            String msg = "Belum sampai tujuan. Penumpang ingin turun di " + destination
-                    + ", sedangkan sekarang di " + currentLocation + ".";
+            String msg = "Belum sampai tujuan. Penumpang menuju " + destination + ", sekarang di " + currentLocation + ".";
             setNarration(msg);
             speak(msg);
             return;
@@ -372,10 +619,8 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         destination = "";
         currentFare = 0L;
 
-        String msg = paidName + " sudah turun di " + currentLocation
-                + " dan membayar " + formatRupiah(paidFare)
-                + ". Total uang " + driverName + " sekarang " + formatRupiah(money)
-                + ". Becak siap mengangkut penumpang baru.";
+        String msg = paidName + " turun di " + currentLocation + " dan membayar " + formatRupiah(paidFare)
+                + ". Saldo " + driverName + " sekarang " + formatRupiah(money) + ".";
         setNarration(msg);
         speak(msg);
         refreshUI();
@@ -383,7 +628,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private void travelTo(String target) {
         if (target.equals(currentLocation)) {
-            String msg = driverName + " sudah berada di " + target + ".";
+            String msg = driverName + " sudah di " + target + ".";
             setNarration(msg);
             speak(msg);
             return;
@@ -397,14 +642,13 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         String msg;
         if (hasPassenger) {
             if (currentLocation.equals(destination)) {
-                msg = "Kring! Sampai di " + currentLocation + ". Silakan tekan Turunkan dan Tagih untuk menerima "
-                        + formatRupiah(currentFare) + " dari " + passengerName + ".";
+                msg = "Sampai di " + currentLocation + ". Tekan Turunkan dan Tagih untuk menerima "
+                        + formatRupiah(currentFare) + ".";
             } else {
-                msg = driverName + " mengayuh melewati " + currentLocation
-                        + ". Terus arahkan ke " + destination + ".";
+                msg = driverName + " mengayuh ke " + currentLocation + ". Tujuan masih ke " + destination + ".";
             }
         } else {
-            msg = driverName + " mengayuh becak ke " + currentLocation + ". Cari penumpang di sekitar sini.";
+            msg = driverName + " mengayuh becak ke " + currentLocation + ".";
         }
 
         setNarration(msg);
@@ -415,9 +659,15 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void toggleHomePanel() {
         isHomeOpen = !isHomeOpen;
         homePanel.setVisibility(isHomeOpen ? View.VISIBLE : View.GONE);
-        String msg = isHomeOpen
-                ? driverName + " masuk ke rumah. Pilih tidur, makan, mandi, atau memasak."
-                : driverName + " keluar dari rumah menuju becak.";
+        String msg = isHomeOpen ? driverName + " masuk ke rumah." : driverName + " keluar dari rumah.";
+        setNarration(msg);
+        speak(msg);
+    }
+
+    private void toggleGroceryPanel() {
+        isGroceryOpen = !isGroceryOpen;
+        groceryPanel.setVisibility(isGroceryOpen ? View.VISIBLE : View.GONE);
+        String msg = isGroceryOpen ? driverName + " masuk ke Toko Sembako." : driverName + " keluar dari Toko Sembako.";
         setNarration(msg);
         speak(msg);
     }
@@ -425,23 +675,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void doSleep() {
         energy = 100;
         hunger = Math.max(0, hunger - 15);
-        String msg = driverName + " tidur nyenyak di rumah. Energi penuh kembali.";
-        setNarration(msg);
-        speak(msg);
-        refreshUI();
-    }
-
-    private void doEat() {
-        if (cookedMeals <= 0) {
-            String msg = "Tidak ada makanan siap santap. Silakan memasak dulu di rumah.";
-            setNarration(msg);
-            speak(msg);
-            return;
-        }
-        cookedMeals--;
-        hunger = Math.min(100, hunger + 35);
-        energy = Math.min(100, energy + 10);
-        String msg = driverName + " makan di rumah. Perut kenyang dan tenaga bertambah.";
+        String msg = driverName + " tidur nyenyak di rumah. Energi penuh.";
         setNarration(msg);
         speak(msg);
         refreshUI();
@@ -450,39 +684,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void doBath() {
         cleanliness = 100;
         energy = Math.min(100, energy + 8);
-        String msg = driverName + " mandi air segar di rumah. Badan terasa bersih dan segar.";
-        setNarration(msg);
-        speak(msg);
-        refreshUI();
-    }
-
-    private void doCook() {
-        if (rawIngredients <= 0) {
-            String msg = "Bahan masak habis. Beli bahan masak dulu seharga 15 ribu rupiah.";
-            setNarration(msg);
-            speak(msg);
-            return;
-        }
-        rawIngredients--;
-        cookedMeals++;
-        String msg = driverName + " memasak di dapur rumah. Satu porsi makanan siap disantap.";
-        setNarration(msg);
-        speak(msg);
-        refreshUI();
-    }
-
-    private void buyGroceries() {
-        long cost = 15_000L;
-        if (money < cost) {
-            String msg = "Uang belum cukup untuk membeli bahan masak.";
-            setNarration(msg);
-            speak(msg);
-            return;
-        }
-        money -= cost;
-        rawIngredients += 2;
-        savePrefs();
-        String msg = driverName + " membeli 2 bahan masak seharga 15 ribu rupiah.";
+        String msg = driverName + " mandi air segar. Badan bersih kembali.";
         setNarration(msg);
         speak(msg);
         refreshUI();
@@ -516,14 +718,23 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private void refreshUI() {
         tvHeader.setText("Becak Surabaya — " + driverName);
-        tvStats.setText("Lokasi: " + currentLocation
-                + "  |  Uang: " + formatRupiah(money)
-                + "\nEnergi: " + energy + "%  |  Kenyang: " + hunger + "%  |  Bersih: " + cleanliness + "%"
-                + "\nBahan Masak: " + rawIngredients + "  |  Masakan Siap: " + cookedMeals);
+        tvStats.setText("Lokasi: " + currentLocation + "  |  Uang: " + formatRupiah(money)
+                + "\nEnergi: " + energy + "%  |  Kenyang: " + hunger + "%  |  Bersih: " + cleanliness + "%");
+
+        tvPantrySummary.setText("Dapur: Beras=" + pantry.get("Beras 1kg")
+                + ", Ayam=" + pantry.get("Daging Ayam 1 Ekor")
+                + ", Telur=" + pantry.get("Telur Ayam")
+                + ", Minyak=" + pantry.get("Minyak Goreng 1L")
+                + ", Cabai=" + pantry.get("Cabai")
+                + ", Bawang=" + pantry.get("Bawang Putih & Merah")
+                + ", Sayur=" + pantry.get("Sayur Mayur")
+                + ", Garam=" + pantry.get("Garam")
+                + ", Gula=" + pantry.get("Gula Pasir")
+                + ", Kopi=" + readyCoffee);
 
         if (hasPassenger) {
-            tvPassengerStatus.setText("PENUMPANG AKTIF: " + passengerName
-                    + " -> " + destination + " (" + formatRupiah(currentFare) + ")");
+            tvPassengerStatus.setText("PENUMPANG AKTIF: " + passengerName + " -> " + destination
+                    + " (" + formatRupiah(currentFare) + ")");
             tvPassengerStatus.setTextColor(Color.parseColor("#FFD166"));
             btnPickup.setEnabled(false);
             btnPickup.setAlpha(0.5f);
