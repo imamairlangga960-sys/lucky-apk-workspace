@@ -24,8 +24,10 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
 public class MainActivity extends AppCompatActivity {
@@ -34,8 +36,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_NAME = "driver_name";
     private static final String KEY_HOME = "home_address";
     private static final String KEY_BALANCE = "savings_balance";
-    private static final String KEY_TTS_VOL = "tts_volume"; // 0..100
-    private static final String KEY_TTS_RATE = "tts_rate_percent"; // 50..150 (100 = 1.0x)
+    private static final String KEY_TTS_VOL = "tts_volume";
+    private static final String KEY_TTS_RATE = "tts_rate_percent";
     private static final String KEY_STAMINA = "stamina";
     private static final String KEY_HUNGER = "hunger";
     private static final String KEY_THIRST = "thirst";
@@ -43,15 +45,12 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_TRIPS = "completed_trips";
     private static final String KEY_MOTOR_ID = "active_motor_id";
     private static final String KEY_FUEL_LITERS = "fuel_liters";
+    private static final String KEY_GROCERIES = "grocery_count";
 
     private static final int MIN_TTS_RATE = 50;
     private static final int MAX_TTS_RATE = 150;
 
-    private static final long COST_EAT = 15_000L;
-    private static final long COST_DRINK = 5_000L;
     private static final long COST_LOVE = 25_000L;
-
-    // Harga BBM SPBU per liter
     private static final long PRICE_PERTALITE_PER_LITER = 10_000L;
     private static final long PRICE_PERTAMAX_PER_LITER = 15_000L;
 
@@ -64,18 +63,18 @@ public class MainActivity extends AppCompatActivity {
     private final Handler tripHandler = new Handler(Looper.getMainLooper());
     private Runnable tripRunnable = null;
 
-    // Data pemain & status
     private String driverName;
     private String homeAddress;
     private long savingsBalance;
-    private int ttsVolumePercent; // 0 - 100
-    private int ttsRatePercent;   // 50 - 150 (100 = normal 1.0x)
+    private int ttsVolumePercent;
+    private int ttsRatePercent;
 
-    private int stamina; // 0 - 100
-    private int hunger;  // 0 - 100
-    private int thirst;  // 0 - 100
-    private int love;    // 0 - 100
+    private int stamina;
+    private int hunger;
+    private int thirst;
+    private int love;
     private int completedTrips;
+    private int groceryCount;
 
     private String activeMotorId;
     private double fuelLiters;
@@ -102,6 +101,27 @@ public class MainActivity extends AppCompatActivity {
             this.price = price;
             this.minLevelToBuy = minLevelToBuy;
             this.starterBike = starterBike;
+        }
+    }
+
+    private static class GroceryItem {
+        final String id;
+        final String name;
+        final String category;
+        final long price;
+        final int staminaDelta;
+        final int hungerDelta;
+        final int thirstDelta;
+
+        GroceryItem(String id, String name, String category, long price,
+                    int staminaDelta, int hungerDelta, int thirstDelta) {
+            this.id = id;
+            this.name = name;
+            this.category = category;
+            this.price = price;
+            this.staminaDelta = staminaDelta;
+            this.hungerDelta = hungerDelta;
+            this.thirstDelta = thirstDelta;
         }
     }
 
@@ -137,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static class Area {
         final String name;
-        final String region; // Surabaya / Sidoarjo
+        final String region;
         final long baseFare;
         final List<String> streets;
 
@@ -152,19 +172,19 @@ public class MainActivity extends AppCompatActivity {
     private Trip activeTrip = null;
     private final List<Area> serviceAreas = new ArrayList<>();
     private final List<Motorcycle> showroomMotors = new ArrayList<>();
+    private final List<GroceryItem> swalayanItems = new ArrayList<>();
+    private final Map<String, Integer> inventory = new HashMap<>();
     private final Random random = new Random();
     private final Locale localeId = new Locale("id", "ID");
 
-    // Komponen UI
     private TextView tvHeader;
     private TextView tvStats;
     private TextView tvTripStatus;
     private Button btnPickPassenger;
-    private Button btnGoHome;
-    private Button btnSpbu;
+    private Button btnSwalayan;
     private Button btnShowroom;
-    private Button btnEat;
-    private Button btnDrink;
+    private Button btnSpbu;
+    private Button btnGoHome;
     private Button btnDateLove;
     private Button btnSettings;
 
@@ -174,6 +194,7 @@ public class MainActivity extends AppCompatActivity {
 
         initAreas();
         initShowroomMotors();
+        initSwalayanItems();
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         loadState();
 
@@ -184,6 +205,20 @@ public class MainActivity extends AppCompatActivity {
         refreshUI();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (activeTrip != null && tripRunnable == null) {
+            startAutoTripSimulation();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        cancelAutoTripSimulation();
+        super.onStop();
+    }
+
     private List<String> streetsOf(String... names) {
         List<String> list = new ArrayList<>();
         for (String s : names) {
@@ -192,151 +227,88 @@ public class MainActivity extends AppCompatActivity {
         return list;
     }
 
+    private void initSwalayanItems() {
+        swalayanItems.clear();
+
+        // Kebutuhan pokok sehari-hari
+        swalayanItems.add(new GroceryItem("gula", "Gula Pasir (1 kg)", "Pokok", 16_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("garam", "Garam Dapur", "Pokok", 5_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("minyak", "Minyak Goreng (1 L)", "Pokok", 18_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", "Pokok", 72_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", "Pokok", 14_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("telur", "Telur Ayam (1 kg)", "Pokok", 28_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", "Pokok", 10_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", "Pokok", 11_000L, 0, 0, 0));
+
+        // Kebersihan & perawatan diri
+        swalayanItems.add(new GroceryItem("sabun_mandi", "Sabun Mandi", "Perawatan", 7_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sampo", "Sampo", "Perawatan", 18_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sikat_gigi", "Sikat Gigi", "Perawatan", 8_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("pasta_gigi", "Pasta Gigi", "Perawatan", 12_000L, 0, 0, 0));
+
+        // Makanan & minuman instan
+        swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", "Instan", 4_000L, 4, 15, 0));
+        swalayanItems.add(new GroceryItem("mie_kuah", "Mie Berkuah Instan", "Instan", 4_000L, 4, 15, 5));
+        swalayanItems.add(new GroceryItem("nugget", "Nugget", "Instan", 26_000L, 6, 25, 0));
+        swalayanItems.add(new GroceryItem("coca_cola", "Coca-Cola", "Minuman", 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("sprite", "Sprite", "Minuman", 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("fanta", "Fanta", "Minuman", 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("susu_kecil", "Susu Kotak Kecil", "Minuman", 6_000L, 4, 5, 14));
+        swalayanItems.add(new GroceryItem("susu_besar", "Susu Kotak Besar", "Minuman", 19_000L, 8, 12, 26));
+
+        // Obat-obatan & suplemen stamina
+        swalayanItems.add(new GroceryItem("obat_pegal", "Obat Pereda Pegal", "Obat", 12_000L, 18, 0, 0));
+        swalayanItems.add(new GroceryItem("suplemen_stamina", "Suplemen Stamina", "Suplemen", 20_000L, 35, 0, 5));
+    }
+
     private void initShowroomMotors() {
         showroomMotors.clear();
 
-        // Level 1 Starter (tidak dijual di showroom, tapi bisa kembali ke sini jika jual motor)
-        showroomMotors.add(new Motorcycle(
-                "honda_grand", "Honda Grand", "Bebek Klasik", 100, 100,
-                3.0, 0L, 1, true
-        ));
+        showroomMotors.add(new Motorcycle("honda_grand", "Honda Grand", "Bebek Klasik", 100, 100, 3.0, 0L, 1, true));
+        showroomMotors.add(new Motorcycle("honda_revo_fit", "Honda Revo Fit", "Bebek", 110, 105, 4.0, 18_085_000L, 2, false));
+        showroomMotors.add(new Motorcycle("honda_beat", "Honda BeAT", "Matic", 110, 108, 4.2, 19_380_000L, 2, false));
+        showroomMotors.add(new Motorcycle("honda_genio", "Honda Genio", "Matic", 110, 110, 4.2, 20_800_000L, 2, false));
+        showroomMotors.add(new Motorcycle("honda_supra_x_125", "Honda Supra X 125", "Bebek", 125, 115, 5.6, 21_500_000L, 3, false));
+        showroomMotors.add(new Motorcycle("honda_scoopy", "Honda Scoopy", "Matic Retro", 110, 110, 4.2, 23_376_000L, 3, false));
+        showroomMotors.add(new Motorcycle("honda_vario_125", "Honda Vario 125", "Matic", 125, 118, 5.5, 24_810_000L, 3, false));
+        showroomMotors.add(new Motorcycle("honda_vario_160", "Honda Vario 160", "Matic", 160, 128, 5.5, 28_525_000L, 4, false));
+        showroomMotors.add(new Motorcycle("honda_stylo_160", "Honda Stylo 160", "Matic Retro", 160, 126, 5.0, 29_695_000L, 4, false));
+        showroomMotors.add(new Motorcycle("honda_pcx_160", "Honda PCX 160", "Matic Besar", 160, 132, 8.1, 35_000_000L, 5, false));
+        showroomMotors.add(new Motorcycle("honda_adv_160", "Honda ADV 160", "Matic Adventure", 160, 134, 8.1, 37_890_000L, 5, false));
 
-        // HONDA
-        showroomMotors.add(new Motorcycle(
-                "honda_revo_fit", "Honda Revo Fit", "Bebek", 110, 105,
-                4.0, 18_085_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_beat", "Honda BeAT", "Matic", 110, 108,
-                4.2, 19_380_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_genio", "Honda Genio", "Matic", 110, 110,
-                4.2, 20_800_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_supra_x_125", "Honda Supra X 125", "Bebek", 125, 115,
-                5.6, 21_500_000L, 3, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_scoopy", "Honda Scoopy", "Matic Retro", 110, 110,
-                4.2, 23_376_000L, 3, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_vario_125", "Honda Vario 125", "Matic", 125, 118,
-                5.5, 24_810_000L, 3, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_vario_160", "Honda Vario 160", "Matic", 160, 128,
-                5.5, 28_525_000L, 4, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_stylo_160", "Honda Stylo 160", "Matic Retro", 160, 126,
-                5.0, 29_695_000L, 4, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_pcx_160", "Honda PCX 160", "Matic Besar", 160, 132,
-                8.1, 35_000_000L, 5, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "honda_adv_160", "Honda ADV 160", "Matic Adventure", 160, 134,
-                8.1, 37_890_000L, 5, false
-        ));
-
-        // YAMAHA
-        showroomMotors.add(new Motorcycle(
-                "yamaha_mio_m3", "Yamaha Mio M3", "Matic", 125, 112,
-                4.2, 18_905_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "yamaha_gear_125", "Yamaha Gear 125", "Matic", 125, 114,
-                4.2, 19_495_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "yamaha_vega_force", "Yamaha Vega Force", "Bebek", 114, 110,
-                4.0, 19_900_000L, 2, false
-        ));
-        showroomMotors.add(new Motorcycle(
-                "yamaha_jupiter_z1", "Yamaha Jupiter Z1", "Bebek", 114, 116,
-                4.1, 22_580_000L, 3, false
-        ));
+        showroomMotors.add(new Motorcycle("yamaha_mio_m3", "Yamaha Mio M3", "Matic", 125, 112, 4.2, 18_905_000L, 2, false));
+        showroomMotors.add(new Motorcycle("yamaha_gear_125", "Yamaha Gear 125", "Matic", 125, 114, 4.2, 19_495_000L, 2, false));
+        showroomMotors.add(new Motorcycle("yamaha_vega_force", "Yamaha Vega Force", "Bebek", 114, 110, 4.0, 19_900_000L, 2, false));
+        showroomMotors.add(new Motorcycle("yamaha_jupiter_z1", "Yamaha Jupiter Z1", "Bebek", 114, 116, 4.1, 22_580_000L, 3, false));
     }
 
     private void initAreas() {
         serviceAreas.clear();
 
-        // Wilayah Surabaya
-        serviceAreas.add(new Area("Wonokromo", "Surabaya", 12_000, streetsOf(
-                "Jl. Ahmad Yani", "Jl. Joyoboyo", "Jl. Wonokromo", "Jl. Darmo Kali"
-        )));
-        serviceAreas.add(new Area("Tunjungan", "Surabaya", 16_000, streetsOf(
-                "Jl. Tunjungan", "Jl. Gubernur Suryo", "Jl. Embong Malang", "Jl. Basuki Rahmat"
-        )));
-        serviceAreas.add(new Area("Gubeng", "Surabaya", 15_000, streetsOf(
-                "Jl. Gubeng Pojok", "Jl. Sumatera", "Jl. Sulawesi", "Jl. Kertajaya"
-        )));
-        serviceAreas.add(new Area("Tanjung Perak", "Surabaya", 24_000, streetsOf(
-                "Jl. Perak Timur", "Jl. Perak Barat", "Jl. Kalimas Baru", "Jl. Tanjung Perak"
-        )));
-        serviceAreas.add(new Area("Rungkut", "Surabaya", 22_000, streetsOf(
-                "Jl. Rungkut Madya", "Jl. Rungkut Industri", "Jl. MERR Kalijudan (Rungkut)", "Jl. Gunung Anyar"
-        )));
-        serviceAreas.add(new Area("Sukolilo", "Surabaya", 20_000, streetsOf(
-                "Jl. Arif Rahman Hakim", "Jl. Keputih Tegal Timur", "Jl. Mulyorejo", "Jl. Gebang Putih"
-        )));
-        serviceAreas.add(new Area("Wiyung", "Surabaya", 23_000, streetsOf(
-                "Jl. Raya Wiyung", "Jl. Menganti", "Jl. Babatan Pantai", "Jl. Karangan"
-        )));
-        serviceAreas.add(new Area("Kenjeran", "Surabaya", 25_000, streetsOf(
-                "Jl. Pantai Kenjeran", "Jl. Kedung Cowek", "Jl. Bulak Banteng", "Jl. Tambak Wedi"
-        )));
-        serviceAreas.add(new Area("Dukuh Pakis", "Surabaya", 19_000, streetsOf(
-                "Jl. HR Muhammad", "Jl. Mayjen Sungkono", "Jl. Dukuh Kupang", "Jl. Kupang Indah"
-        )));
-        serviceAreas.add(new Area("Gayungan", "Surabaya", 18_000, streetsOf(
-                "Jl. Gayungsari Barat", "Jl. Ketintang", "Jl. Pagesangan", "Jl. Kebonsari"
-        )));
-        serviceAreas.add(new Area("Tegalsari", "Surabaya", 16_000, streetsOf(
-                "Jl. Kedungdoro", "Jl. Blauran", "Jl. Panglima Sudirman", "Jl. Urip Sumoharjo"
-        )));
-        serviceAreas.add(new Area("Genteng", "Surabaya", 15_500, streetsOf(
-                "Jl. Genteng Kali", "Jl. Undaan Kulon", "Jl. Praban", "Jl. Kapasari"
-        )));
-        serviceAreas.add(new Area("Simokerto", "Surabaya", 14_500, streetsOf(
-                "Jl. Kapasan", "Jl. Sidoyoso", "Jl. Gembong", "Jl. Tambaksari"
-        )));
-        serviceAreas.add(new Area("Sawahan", "Surabaya", 15_000, streetsOf(
-                "Jl. Arjuno", "Jl. Tidar", "Jl. Banyu Urip", "Jl. Kedung Anyar"
-        )));
-        serviceAreas.add(new Area("Tambaksari", "Surabaya", 16_500, streetsOf(
-                "Jl. Pacar Keling", "Jl. Prof. Dr. Moestopo", "Jl. Karang Menjangan", "Jl. Ploso"
-        )));
+        serviceAreas.add(new Area("Wonokromo", "Surabaya", 12_000, streetsOf("Jl. Ahmad Yani", "Jl. Joyoboyo", "Jl. Wonokromo", "Jl. Darmo Kali")));
+        serviceAreas.add(new Area("Tunjungan", "Surabaya", 16_000, streetsOf("Jl. Tunjungan", "Jl. Gubernur Suryo", "Jl. Embong Malang", "Jl. Basuki Rahmat")));
+        serviceAreas.add(new Area("Gubeng", "Surabaya", 15_000, streetsOf("Jl. Gubeng Pojok", "Jl. Sumatera", "Jl. Sulawesi", "Jl. Kertajaya")));
+        serviceAreas.add(new Area("Tanjung Perak", "Surabaya", 24_000, streetsOf("Jl. Perak Timur", "Jl. Perak Barat", "Jl. Kalimas Baru", "Jl. Tanjung Perak")));
+        serviceAreas.add(new Area("Rungkut", "Surabaya", 22_000, streetsOf("Jl. Rungkut Madya", "Jl. Rungkut Industri", "Jl. MERR Kalijudan (Rungkut)", "Jl. Gunung Anyar")));
+        serviceAreas.add(new Area("Sukolilo", "Surabaya", 20_000, streetsOf("Jl. Arif Rahman Hakim", "Jl. Keputih Tegal Timur", "Jl. Mulyorejo", "Jl. Gebang Putih")));
+        serviceAreas.add(new Area("Wiyung", "Surabaya", 23_000, streetsOf("Jl. Raya Wiyung", "Jl. Menganti", "Jl. Babatan Pantai", "Jl. Karangan")));
+        serviceAreas.add(new Area("Kenjeran", "Surabaya", 25_000, streetsOf("Jl. Pantai Kenjeran", "Jl. Kedung Cowek", "Jl. Bulak Banteng", "Jl. Tambak Wedi")));
+        serviceAreas.add(new Area("Dukuh Pakis", "Surabaya", 19_000, streetsOf("Jl. HR Muhammad", "Jl. Mayjen Sungkono", "Jl. Dukuh Kupang", "Jl. Kupang Indah")));
+        serviceAreas.add(new Area("Gayungan", "Surabaya", 18_000, streetsOf("Jl. Gayungsari Barat", "Jl. Ketintang", "Jl. Pagesangan", "Jl. Kebonsari")));
+        serviceAreas.add(new Area("Tegalsari", "Surabaya", 16_000, streetsOf("Jl. Kedungdoro", "Jl. Blauran", "Jl. Panglima Sudirman", "Jl. Urip Sumoharjo")));
+        serviceAreas.add(new Area("Genteng", "Surabaya", 15_500, streetsOf("Jl. Genteng Kali", "Jl. Undaan Kulon", "Jl. Praban", "Jl. Kapasari")));
+        serviceAreas.add(new Area("Simokerto", "Surabaya", 14_500, streetsOf("Jl. Kapasan", "Jl. Sidoyoso", "Jl. Gembong", "Jl. Tambaksari")));
+        serviceAreas.add(new Area("Sawahan", "Surabaya", 15_000, streetsOf("Jl. Arjuno", "Jl. Tidar", "Jl. Banyu Urip", "Jl. Kedung Anyar")));
+        serviceAreas.add(new Area("Tambaksari", "Surabaya", 16_500, streetsOf("Jl. Pacar Keling", "Jl. Prof. Dr. Moestopo", "Jl. Karang Menjangan", "Jl. Ploso")));
 
-        // Wilayah Sidoarjo
-        serviceAreas.add(new Area("Sidoarjo Kota", "Sidoarjo", 14_000, streetsOf(
-                "Jl. Ahmad Yani (Sidoarjo)", "Jl. Pahlawan", "Jl. Gajah Mada", "Jl. Mojopahit"
-        )));
-        serviceAreas.add(new Area("Waru", "Sidoarjo", 16_000, streetsOf(
-                "Jl. Letjen Sutoyo (Medaeng)", "Jl. Brigjen Katamso", "Jl. Berbek Industri", "Jl. Raya Tropodo"
-        )));
-        serviceAreas.add(new Area("Buduran", "Sidoarjo", 15_500, streetsOf(
-                "Jl. Raya Buduran", "Jl. Lingkar Timur", "Jl. Siwalanpanji", "Jl. Entalsewu"
-        )));
-        serviceAreas.add(new Area("Candi", "Sidoarjo", 16_500, streetsOf(
-                "Jl. Raya Candi", "Jl. Sunandar Priyo Sudarmo", "Jl. Bligo", "Jl. Sumokali"
-        )));
-        serviceAreas.add(new Area("Taman", "Sidoarjo", 17_500, streetsOf(
-                "Jl. Raya Trosobo", "Jl. Raya Sepanjang", "Jl. Ngelom", "Jl. Krembangan"
-        )));
-        serviceAreas.add(new Area("Gedangan", "Sidoarjo", 17_000, streetsOf(
-                "Jl. Raya Gedangan", "Jl. Juanda", "Jl. Kragan", "Jl. Ketajen"
-        )));
-        serviceAreas.add(new Area("Krian", "Sidoarjo", 22_000, streetsOf(
-                "Jl. Raya Krian", "Jl. Gubernur Sunandar", "Jl. Basuki Rahmat (Krian)", "Jl. Bypass Krian"
-        )));
-        serviceAreas.add(new Area("Porong", "Sidoarjo", 23_000, streetsOf(
-                "Jl. Raya Porong", "Jl. Bhayangkari", "Jl. Arteri Porong", "Jl. Kebonagung"
-        )));
+        serviceAreas.add(new Area("Sidoarjo Kota", "Sidoarjo", 14_000, streetsOf("Jl. Ahmad Yani (Sidoarjo)", "Jl. Pahlawan", "Jl. Gajah Mada", "Jl. Mojopahit")));
+        serviceAreas.add(new Area("Waru", "Sidoarjo", 16_000, streetsOf("Jl. Letjen Sutoyo (Medaeng)", "Jl. Brigjen Katamso", "Jl. Berbek Industri", "Jl. Raya Tropodo")));
+        serviceAreas.add(new Area("Buduran", "Sidoarjo", 15_500, streetsOf("Jl. Raya Buduran", "Jl. Lingkar Timur", "Jl. Siwalanpanji", "Jl. Entalsewu")));
+        serviceAreas.add(new Area("Candi", "Sidoarjo", 16_500, streetsOf("Jl. Raya Candi", "Jl. Sunandar Priyo Sudarmo", "Jl. Bligo", "Jl. Sumokali")));
+        serviceAreas.add(new Area("Taman", "Sidoarjo", 17_500, streetsOf("Jl. Raya Trosobo", "Jl. Raya Sepanjang", "Jl. Ngelom", "Jl. Krembangan")));
+        serviceAreas.add(new Area("Gedangan", "Sidoarjo", 17_000, streetsOf("Jl. Raya Gedangan", "Jl. Juanda", "Jl. Kragan", "Jl. Ketajen")));
+        serviceAreas.add(new Area("Krian", "Sidoarjo", 22_000, streetsOf("Jl. Raya Krian", "Jl. Gubernur Sunandar", "Jl. Basuki Rahmat (Krian)", "Jl. Bypass Krian")));
+        serviceAreas.add(new Area("Porong", "Sidoarjo", 23_000, streetsOf("Jl. Raya Porong", "Jl. Bhayangkari", "Jl. Arteri Porong", "Jl. Kebonagung")));
     }
 
     private void loadState() {
@@ -351,15 +323,21 @@ public class MainActivity extends AppCompatActivity {
         thirst = clamp(prefs.getInt(KEY_THIRST, 85));
         love = clamp(prefs.getInt(KEY_LOVE, 75));
         completedTrips = Math.max(0, prefs.getInt(KEY_TRIPS, 0));
+        groceryCount = Math.max(0, prefs.getInt(KEY_GROCERIES, 0));
 
         activeMotorId = prefs.getString(KEY_MOTOR_ID, "honda_grand");
         Motorcycle motor = getActiveMotor();
-        double defaultFuel = motor.tankLiters;
-        fuelLiters = Math.max(0.0, Math.min(motor.tankLiters, prefs.getFloat(KEY_FUEL_LITERS, (float) defaultFuel)));
+        fuelLiters = Math.max(0.0, Math.min(motor.tankLiters, prefs.getFloat(KEY_FUEL_LITERS, (float) motor.tankLiters)));
+
+        inventory.clear();
+        for (GroceryItem item : swalayanItems) {
+            int qty = Math.max(0, prefs.getInt("inv_" + item.id, 0));
+            inventory.put(item.id, qty);
+        }
     }
 
     private void saveState() {
-        prefs.edit()
+        SharedPreferences.Editor editor = prefs.edit()
                 .putString(KEY_NAME, driverName)
                 .putString(KEY_HOME, homeAddress)
                 .putLong(KEY_BALANCE, Math.max(0L, savingsBalance))
@@ -370,9 +348,15 @@ public class MainActivity extends AppCompatActivity {
                 .putInt(KEY_THIRST, clamp(thirst))
                 .putInt(KEY_LOVE, clamp(love))
                 .putInt(KEY_TRIPS, Math.max(0, completedTrips))
+                .putInt(KEY_GROCERIES, Math.max(0, groceryCount))
                 .putString(KEY_MOTOR_ID, activeMotorId)
-                .putFloat(KEY_FUEL_LITERS, (float) fuelLiters)
-                .apply();
+                .putFloat(KEY_FUEL_LITERS, (float) fuelLiters);
+
+        for (GroceryItem item : swalayanItems) {
+            int qty = inventory.containsKey(item.id) ? inventory.get(item.id) : 0;
+            editor.putInt("inv_" + item.id, Math.max(0, qty));
+        }
+        editor.apply();
     }
 
     private int getDriverLevel() {
@@ -399,7 +383,14 @@ public class MainActivity extends AppCompatActivity {
             if (m.id.equals(activeMotorId)) return m;
         }
         activeMotorId = "honda_grand";
+        if (prefs != null) {
+            prefs.edit().putString(KEY_MOTOR_ID, activeMotorId).apply();
+        }
         return showroomMotors.get(0);
+    }
+
+    private long getSellPrice(Motorcycle motor) {
+        return Math.round(motor.price * 0.75);
     }
 
     private int clamp(int value) {
@@ -451,7 +442,10 @@ public class MainActivity extends AppCompatActivity {
 
     private void playTone(int toneType) {
         if (toneGen != null) {
-            toneGen.startTone(toneType, 180);
+            try {
+                toneGen.startTone(toneType, 180);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 
@@ -482,6 +476,10 @@ public class MainActivity extends AppCompatActivity {
         btnPickPassenger.setOnClickListener(v -> pickPassenger());
         root.addView(btnPickPassenger);
 
+        btnSwalayan = createActionButton("Swalayan Maju Bersama (Belanja)", "#00695C");
+        btnSwalayan.setOnClickListener(v -> openSwalayanDialog());
+        root.addView(btnSwalayan);
+
         btnShowroom = createActionButton("Showroom Motor (Beli & Jual)", "#0277BD");
         btnShowroom.setOnClickListener(v -> openShowroomDialog());
         root.addView(btnShowroom);
@@ -494,23 +492,9 @@ public class MainActivity extends AppCompatActivity {
         btnGoHome.setOnClickListener(v -> goHome());
         root.addView(btnGoHome);
 
-        LinearLayout careRow = new LinearLayout(this);
-        careRow.setOrientation(LinearLayout.HORIZONTAL);
-        careRow.setPadding(0, dp(8), 0, dp(4));
-
-        btnEat = createMiniButton("Makan (-Rp15rb)", "#EF6C00");
-        btnEat.setOnClickListener(v -> eatFood());
-        careRow.addView(btnEat);
-
-        btnDrink = createMiniButton("Minum (-Rp5rb)", "#00838F");
-        btnDrink.setOnClickListener(v -> drinkWater());
-        careRow.addView(btnDrink);
-
-        btnDateLove = createMiniButton("Quality Time (-Rp25rb)", "#AD1457");
+        btnDateLove = createActionButton("Quality Time (-Rp25rb)", "#AD1457");
         btnDateLove.setOnClickListener(v -> boostLove());
-        careRow.addView(btnDateLove);
-
-        root.addView(careRow);
+        root.addView(btnDateLove);
 
         btnSettings = createActionButton("Pengaturan (TTS, Nama, Rumah)", "#37474F");
         btnSettings.setOnClickListener(v -> openSettingsDialog());
@@ -552,17 +536,55 @@ public class MainActivity extends AppCompatActivity {
         return b;
     }
 
-    private Button createMiniButton(String text, String colorHex) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(Color.parseColor(colorHex));
-        b.setAllCaps(false);
-        b.setTextSize(12);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52), 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
-        b.setLayoutParams(lp);
-        return b;
+    private void openSwalayanDialog() {
+        if (activeTrip != null) {
+            notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+
+        List<String> labels = new ArrayList<>();
+        for (GroceryItem item : swalayanItems) {
+            int qty = inventory.containsKey(item.id) ? inventory.get(item.id) : 0;
+            String effect = item.staminaDelta > 0 ? " | Stamina +" + item.staminaDelta + "%" : "";
+            labels.add("[" + item.category + "] " + item.name + " - " + formatRupiah(item.price)
+                    + " (Stok rumah: " + qty + effect + ")");
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Swalayan Maju Bersama | Saldo " + formatRupiah(savingsBalance))
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                    GroceryItem chosen = swalayanItems.get(which);
+                    if (savingsBalance < chosen.price) {
+                        notifyUser(
+                                "Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".",
+                                ToneGenerator.TONE_PROP_NACK
+                        );
+                        return;
+                    }
+
+                    savingsBalance -= chosen.price;
+                    int currentQty = inventory.containsKey(chosen.id) ? inventory.get(chosen.id) : 0;
+                    inventory.put(chosen.id, currentQty + 1);
+                    groceryCount++;
+
+                    if (chosen.staminaDelta > 0) stamina = clamp(stamina + chosen.staminaDelta);
+                    if (chosen.hungerDelta > 0) hunger = clamp(hunger + chosen.hungerDelta);
+                    if (chosen.thirstDelta > 0) thirst = clamp(thirst + chosen.thirstDelta);
+
+                    saveState();
+                    refreshUI();
+
+                    String bonusMsg = chosen.staminaDelta > 0
+                            ? " Stamina bertambah " + chosen.staminaDelta + " persen."
+                            : "";
+                    notifyUser(
+                            "Membeli " + chosen.name + " di Swalayan Maju Bersama seharga "
+                                    + formatRupiah(chosen.price) + "." + bonusMsg,
+                            ToneGenerator.TONE_PROP_BEEP
+                    );
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
     }
 
     private String pickStreet(Area area) {
@@ -578,10 +600,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void pickPassenger() {
         if (activeTrip != null) {
-            notifyUser(
-                    "Penumpang masih dalam perjalanan ke " + activeTrip.dropoffStreet + ", " + activeTrip.dropoffArea + ".",
-                    ToneGenerator.TONE_PROP_NACK
-            );
+            notifyUser("Penumpang masih dalam perjalanan ke " + activeTrip.dropoffStreet + ", " + activeTrip.dropoffArea + ".", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
@@ -591,11 +610,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        if (stamina < 15 || hunger < 15 || thirst < 15) {
-            notifyUser(
-                    "Kondisi fisik terlalu lemah untuk menarik penumpang. Makan, minum, atau pulang ke rumah.",
-                    ToneGenerator.TONE_PROP_NACK
-            );
+        if (stamina < 15) {
+            notifyUser("Stamina terlalu rendah untuk menarik penumpang. Pulang ke rumah atau beli suplemen di Swalayan Maju Bersama.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
@@ -623,7 +639,6 @@ public class MainActivity extends AppCompatActivity {
         boolean jam = random.nextInt(100) < 35;
         long jamBonus = jam ? 5_000L : 0L;
 
-        // Durasi simulasi dipengaruhi kecepatan motor (100 km/jam = dasar)
         double speedFactor = 100.0 / Math.max(80, motor.maxSpeedKmh);
         int baseSeconds = crossRegion ? (8 + random.nextInt(4)) : (5 + random.nextInt(4));
         int durationSeconds = Math.max(3, (int) Math.round(baseSeconds * speedFactor));
@@ -743,44 +758,32 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (driverLevel < chosen.minLevelToBuy) {
-                notifyUser(
-                        "Level belum cukup. Butuh level " + chosen.minLevelToBuy + " untuk membeli " + chosen.name + ".",
-                        ToneGenerator.TONE_PROP_NACK
-                );
+                notifyUser("Level belum cukup. Butuh level " + chosen.minLevelToBuy + " untuk membeli " + chosen.name + ".", ToneGenerator.TONE_PROP_NACK);
                 return;
             }
             if (savingsBalance < chosen.price) {
-                notifyUser(
-                        "Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".",
-                        ToneGenerator.TONE_PROP_NACK
-                );
+                notifyUser("Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".", ToneGenerator.TONE_PROP_NACK);
                 return;
             }
 
             savingsBalance -= chosen.price;
             activeMotorId = chosen.id;
-            fuelLiters = chosen.tankLiters; // tangki penuh saat beli baru
+            fuelLiters = chosen.tankLiters;
             saveState();
             refreshUI();
-            notifyUser(
-                    "Selamat, membeli " + chosen.name + " seharga " + formatRupiah(chosen.price) + ".",
-                    ToneGenerator.TONE_PROP_ACK
-            );
+            notifyUser("Selamat, membeli " + chosen.name + " seharga " + formatRupiah(chosen.price) + ".", ToneGenerator.TONE_PROP_ACK);
         });
 
         if (!currentMotor.starterBike && currentMotor.price > 0L) {
-            builder.setNeutralButton("Jual " + currentMotor.name + " (" + formatRupiah(currentMotor.price) + ")", (dialog, which) -> {
-                savingsBalance += currentMotor.price;
+            long sellPrice = getSellPrice(currentMotor);
+            builder.setNeutralButton("Jual " + currentMotor.name + " (" + formatRupiah(sellPrice) + ")", (dialog, which) -> {
+                savingsBalance += sellPrice;
                 activeMotorId = "honda_grand";
                 Motorcycle starter = getActiveMotor();
                 fuelLiters = starter.tankLiters;
                 saveState();
                 refreshUI();
-                notifyUser(
-                        currentMotor.name + " terjual ke showroom seharga " + formatRupiah(currentMotor.price)
-                                + ". Kembali memakai Honda Grand.",
-                        ToneGenerator.TONE_PROP_BEEP2
-                );
+                notifyUser(currentMotor.name + " terjual ke showroom seharga " + formatRupiah(sellPrice) + ". Kembali memakai Honda Grand.", ToneGenerator.TONE_PROP_BEEP2);
             });
         }
 
@@ -800,6 +803,8 @@ public class MainActivity extends AppCompatActivity {
             notifyUser("Tangki BBM sudah penuh.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
+
+        int maxSelectableLiters = Math.max(1, Math.min(8, (int) Math.ceil(needed)));
 
         final String[] fuelNames = {"Pertalite", "Pertamax"};
         final long[] fuelPrices = {PRICE_PERTALITE_PER_LITER, PRICE_PERTAMAX_PER_LITER};
@@ -832,7 +837,7 @@ public class MainActivity extends AppCompatActivity {
         container.addView(tvSummary);
 
         final SeekBar seekLiters = new SeekBar(this);
-        seekLiters.setMax(7); // 1..8 liter
+        seekLiters.setMax(maxSelectableLiters - 1);
         seekLiters.setProgress(0);
         container.addView(seekLiters);
 
@@ -841,9 +846,7 @@ public class MainActivity extends AppCompatActivity {
             long unitPrice = fuelPrices[selectedFuelIdx[0]];
             long totalCost = unitPrice * selectedLiters[0];
             double projectedFuel = Math.min(motor.tankLiters, fuelLiters + selectedLiters[0]);
-            String bonus = selectedFuelIdx[0] == 1
-                    ? " | Bonus stamina +" + (selectedLiters[0] * 2) + "%"
-                    : "";
+            String bonus = selectedFuelIdx[0] == 1 ? " | Bonus stamina +" + (selectedLiters[0] * 2) + "%" : "";
             tvSummary.setText("Jenis: " + name
                     + "\nJumlah: " + selectedLiters[0] + " Liter"
                     + "\nTotal Bayar: " + formatRupiah(totalCost)
@@ -882,10 +885,7 @@ public class MainActivity extends AppCompatActivity {
                     String name = fuelNames[selectedFuelIdx[0]];
                     long totalCost = fuelPrices[selectedFuelIdx[0]] * selectedLiters[0];
                     if (savingsBalance < totalCost) {
-                        notifyUser(
-                                "Saldo tabungan tidak cukup untuk mengisi " + selectedLiters[0] + " liter " + name + ".",
-                                ToneGenerator.TONE_PROP_NACK
-                        );
+                        notifyUser("Saldo tabungan tidak cukup untuk mengisi " + selectedLiters[0] + " liter " + name + ".", ToneGenerator.TONE_PROP_NACK);
                         return;
                     }
 
@@ -897,11 +897,7 @@ public class MainActivity extends AppCompatActivity {
 
                     saveState();
                     refreshUI();
-                    notifyUser(
-                            "Isi " + name + " " + selectedLiters[0] + " liter, total "
-                                    + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters) + ".",
-                            ToneGenerator.TONE_PROP_BEEP
-                    );
+                    notifyUser("Isi " + name + " " + selectedLiters[0] + " liter, total " + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters) + ".", ToneGenerator.TONE_PROP_BEEP);
                 })
                 .setNegativeButton("Batal", null)
                 .show();
@@ -914,53 +910,30 @@ public class MainActivity extends AppCompatActivity {
         }
 
         stamina = clamp(stamina + 45);
+        hunger = clamp(hunger + 25);
+        thirst = clamp(thirst + 25);
         love = clamp(love + 12);
         saveState();
         refreshUI();
 
-        notifyUser(
-                "Pulang ke rumah di " + homeAddress + ". Stamina dan cinta bertambah.",
-                ToneGenerator.TONE_PROP_ACK
-        );
-    }
-
-    private void eatFood() {
-        spendForCare(COST_EAT, "Saldo tabungan tidak cukup untuk makan.", "Sudah makan, perut kenyang.", () -> {
-            hunger = clamp(hunger + 40);
-            stamina = clamp(stamina + 10);
-        });
-    }
-
-    private void drinkWater() {
-        spendForCare(COST_DRINK, "Saldo tabungan tidak cukup untuk minum.", "Sudah minum, tenggorokan segar.", () -> {
-            thirst = clamp(thirst + 45);
-        });
+        notifyUser("Pulang ke rumah di " + homeAddress + ". Stamina dan cinta bertambah.", ToneGenerator.TONE_PROP_ACK);
     }
 
     private void boostLove() {
-        spendForCare(
-                COST_LOVE,
-                "Saldo tabungan tidak cukup.",
-                "Waktu luang bersama keluarga membuat hati lebih hangat.",
-                () -> love = clamp(love + 35)
-        );
-    }
-
-    private void spendForCare(long cost, String failMsg, String successMsg, Runnable effect) {
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
-        if (savingsBalance < cost) {
-            notifyUser(failMsg, ToneGenerator.TONE_PROP_NACK);
+        if (savingsBalance < COST_LOVE) {
+            notifyUser("Saldo tabungan tidak cukup.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
-        savingsBalance -= cost;
-        effect.run();
+        savingsBalance -= COST_LOVE;
+        love = clamp(love + 35);
         saveState();
         refreshUI();
         playTone(ToneGenerator.TONE_PROP_BEEP);
-        speak(successMsg);
+        speak("Waktu luang bersama keluarga membuat hati lebih hangat.");
     }
 
     private void openSettingsDialog() {
@@ -1090,9 +1063,9 @@ public class MainActivity extends AppCompatActivity {
                 + "Motor: " + motor.name + " (" + motor.cc + " cc, " + motor.maxSpeedKmh + " km/j)\n"
                 + "BBM: " + formatLiters(fuelLiters) + " / " + formatLiters(motor.tankLiters) + "\n"
                 + "Rumah: " + homeAddress + "\n"
-                + "Tabungan: " + formatRupiah(savingsBalance) + "\n"
+                + "Tabungan: " + formatRupiah(savingsBalance) + " | Belanja Swalayan: " + groceryCount + " item\n"
                 + "TTS: Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent) + "\n"
-                + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%";
+                + "Stamina: " + stamina + "% | Cinta: " + love + "%";
         tvStats.setText(stats);
 
         if (activeTrip == null) {
@@ -1111,11 +1084,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean canCare = activeTrip == null;
+        btnSwalayan.setEnabled(canCare && savingsBalance >= 4_000L);
         btnShowroom.setEnabled(canCare);
         btnSpbu.setEnabled(canCare && fuelLiters < motor.tankLiters - 0.05 && savingsBalance >= PRICE_PERTALITE_PER_LITER);
         btnGoHome.setEnabled(canCare);
-        btnEat.setEnabled(canCare && savingsBalance >= COST_EAT);
-        btnDrink.setEnabled(canCare && savingsBalance >= COST_DRINK);
         btnDateLove.setEnabled(canCare && savingsBalance >= COST_LOVE);
         btnSettings.setEnabled(canCare);
     }
