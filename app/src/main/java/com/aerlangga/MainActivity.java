@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,6 +25,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +39,10 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private static final String KEY_MONEY = "money";
     private static final String KEY_TTS_VOL_PCT = "tts_vol_pct";   // 5..100
     private static final String KEY_TTS_RATE_PCT = "tts_rate_pct"; // 30..100
+    private static final String KEY_CROWD_ENABLED = "crowd_enabled";
+    private static final String KEY_ENERGY = "energy";
+    private static final String KEY_HUNGER = "hunger";
+    private static final String KEY_CLEANLINESS = "cleanliness";
 
     private enum ScreenMode {
         BECAK,
@@ -90,6 +97,9 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private int ttsVolumePercent = 100; // 5..100
     private int ttsRatePercent = 100;   // 30..100
 
+    private MediaPlayer backsoundPlayer;
+    private boolean backsoundEnabled = true;
+
     private final Random random = new Random();
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -127,10 +137,12 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private TextView tvPassengerStatus;
     private TextView tvFamilyStatus;
     private TextView tvPantrySummary;
+    private TextView tvCookedSummary;
     private TextView tvTtsInfo;
     private Button btnPickup;
     private Button btnDropoff;
     private Button btnGiveSnack;
+    private Button btnToggleBacksound;
 
     private LinearLayout becakScreen;
     private LinearLayout homeScreen;
@@ -148,6 +160,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         setContentView(buildUI());
         switchMode(ScreenMode.BECAK, false);
         refreshUI();
+        initBacksoundAudio();
 
         String welcome = "Selamat datang di simulator becak Surabaya.";
         setNarration(welcome);
@@ -175,6 +188,10 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         money = prefs.getLong(KEY_MONEY, 50_000L);
         ttsVolumePercent = clamp(prefs.getInt(KEY_TTS_VOL_PCT, 100), 5, 100);
         ttsRatePercent = clamp(prefs.getInt(KEY_TTS_RATE_PCT, 100), 30, 100);
+        backsoundEnabled = prefs.getBoolean(KEY_CROWD_ENABLED, true);
+        energy = clamp(prefs.getInt(KEY_ENERGY, 100), 0, 100);
+        hunger = clamp(prefs.getInt(KEY_HUNGER, 80), 0, 100);
+        cleanliness = clamp(prefs.getInt(KEY_CLEANLINESS, 80), 0, 100);
     }
 
     private void savePrefs() {
@@ -184,7 +201,58 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
                 .putLong(KEY_MONEY, money)
                 .putInt(KEY_TTS_VOL_PCT, ttsVolumePercent)
                 .putInt(KEY_TTS_RATE_PCT, ttsRatePercent)
+                .putBoolean(KEY_CROWD_ENABLED, backsoundEnabled)
+                .putInt(KEY_ENERGY, energy)
+                .putInt(KEY_HUNGER, hunger)
+                .putInt(KEY_CLEANLINESS, cleanliness)
                 .apply();
+    }
+
+    private void initBacksoundAudio() {
+        int resId = getResources().getIdentifier("backsound", "raw", getPackageName());
+        if (resId == 0) {
+            Toast.makeText(this, "File res/raw/backsound.mp3 belum ditemukan", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        MediaPlayer mp = new MediaPlayer();
+        mp.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+
+        try {
+            android.content.res.AssetFileDescriptor afd = getResources().openRawResourceFd(resId);
+            if (afd != null) {
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+                mp.setLooping(true);
+                mp.prepare();
+                backsoundPlayer = mp;
+                syncBacksoundAudio();
+            } else {
+                mp.release();
+            }
+        } catch (Exception e) {
+            mp.release();
+            Toast.makeText(this, "Gagal memuat backsound.mp3", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyBacksoundVolume() {
+        if (backsoundPlayer == null) return;
+        float v = Math.max(0.05f, (ttsVolumePercent / 100f) * 0.35f);
+        backsoundPlayer.setVolume(v, v);
+    }
+
+    private void syncBacksoundAudio() {
+        if (backsoundPlayer == null) return;
+        applyBacksoundVolume();
+        if (backsoundEnabled) {
+            if (!backsoundPlayer.isPlaying()) backsoundPlayer.start();
+        } else {
+            if (backsoundPlayer.isPlaying()) backsoundPlayer.pause();
+        }
     }
 
     private View buildUI() {
@@ -270,12 +338,19 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     }
 
     private void enterHome() {
+        boolean wasHome = (currentMode == ScreenMode.HOME);
         switchMode(ScreenMode.HOME, false);
 
-        // 1. Istri memasak otomatis saat pulang ke rumah
+        if (wasHome) {
+            String msg = driverName + " masih di rumah.";
+            setNarration(msg);
+            speak(msg);
+            refreshUI();
+            return;
+        }
+
         String cookResult = wifeAutoCook();
 
-        // 2. Anak minta jajan setiap pulang ke rumah
         int[] snackSteps = {5_000, 10_000, 15_000, 20_000};
         childSnackRequest = snackSteps[random.nextInt(snackSteps.length)];
         childSnackPending = true;
@@ -289,13 +364,14 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private String wifeAutoCook() {
         List<String> shuffled = new ArrayList<>(DISH_NAMES);
-        java.util.Collections.shuffle(shuffled, random);
+        Collections.shuffle(shuffled, random);
 
         for (String dish : shuffled) {
             Map<String, Integer> req = getRecipe(dish);
             if (hasIngredients(req)) {
                 consumeIngredients(req);
-                cookedDishes.put(dish, cookedDishes.get(dish) + 1);
+                int cur = getDishCount(dish);
+                cookedDishes.put(dish, cur + 1);
                 return wifeName + " otomatis memasak " + dish + " di dapur.";
             }
         }
@@ -334,6 +410,8 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         homeScreen.setVisibility(mode == ScreenMode.HOME ? View.VISIBLE : View.GONE);
         groceryScreen.setVisibility(mode == ScreenMode.GROCERY ? View.VISIBLE : View.GONE);
         ttsScreen.setVisibility(mode == ScreenMode.TTS_SETTINGS ? View.VISIBLE : View.GONE);
+
+        syncBacksoundAudio();
 
         if (!narrate) return;
         String msg;
@@ -444,8 +522,14 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         tvPantrySummary = new TextView(this);
         tvPantrySummary.setTextSize(13f);
         tvPantrySummary.setTextColor(Color.parseColor("#A8DADC"));
-        tvPantrySummary.setPadding(0, 12, 0, 12);
+        tvPantrySummary.setPadding(0, 12, 0, 6);
         box.addView(tvPantrySummary);
+
+        tvCookedSummary = new TextView(this);
+        tvCookedSummary.setTextSize(13f);
+        tvCookedSummary.setTextColor(Color.parseColor("#FFD166"));
+        tvCookedSummary.setPadding(0, 0, 0, 12);
+        box.addView(tvCookedSummary);
 
         Button btnExit = makeButton("Keluar Rumah ke Becak", "#6C757D");
         LinearLayout.LayoutParams exLp = new LinearLayout.LayoutParams(
@@ -547,7 +631,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         box.setPadding(24, 24, 24, 24);
 
         TextView title = new TextView(this);
-        title.setText("PENGATURAN NARATOR TTS");
+        title.setText("PENGATURAN NARATOR TTS & AUDIO");
         title.setTextColor(Color.parseColor("#FFD166"));
         title.setTextSize(18f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -561,7 +645,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
         // Volume 5% - 100%
         TextView volLabel = new TextView(this);
-        volLabel.setText("Volume TTS (5% - 100%):");
+        volLabel.setText("Volume TTS & Backsound (5% - 100%):");
         volLabel.setTextColor(Color.WHITE);
         volLabel.setTypeface(Typeface.DEFAULT_BOLD);
         volLabel.setPadding(0, 0, 0, 8);
@@ -641,6 +725,24 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         }
         box.addView(ratePresets);
 
+        btnToggleBacksound = makeButton("Backsound: ON", "#2B354B");
+        LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        crLp.bottomMargin = 10;
+        btnToggleBacksound.setLayoutParams(crLp);
+        btnToggleBacksound.setOnClickListener(v -> {
+            backsoundEnabled = !backsoundEnabled;
+            savePrefs();
+            syncBacksoundAudio();
+            refreshUI();
+            String msg = backsoundEnabled
+                    ? "Backsound dinyalakan."
+                    : "Backsound dimatikan.";
+            setNarration(msg);
+            speak(msg);
+        });
+        box.addView(btnToggleBacksound);
+
         Button btnTest = makeButton("Tes Suara Narator TTS", "#F77F00");
         LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -658,6 +760,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private void updateVolumePercent(int pct) {
         ttsVolumePercent = clamp(pct, 5, 100);
+        applyBacksoundVolume();
         savePrefs();
         refreshUI();
         String msg = "Volume TTS " + ttsVolumePercent + " persen.";
@@ -683,6 +786,16 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private int clamp(int val, int min, int max) {
         return Math.max(min, Math.min(max, val));
+    }
+
+    private int getDishCount(String dish) {
+        Integer v = cookedDishes.get(dish);
+        return v == null ? 0 : v;
+    }
+
+    private int getPantryCount(String item) {
+        Integer v = pantry.get(item);
+        return v == null ? 0 : v;
     }
 
     private Button makeButton(String text, String hexColor) {
@@ -712,8 +825,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         if ("Bubuk Kopi Hitam".equals(item)) {
             readyCoffee++;
         } else {
-            int cur = pantry.containsKey(item) ? pantry.get(item) : 0;
-            pantry.put(item, cur + 1);
+            pantry.put(item, getPantryCount(item) + 1);
         }
 
         String msg = driverName + " mengambil 1 " + item + ". Saldo terpotong " + formatRupiah(price)
@@ -773,15 +885,14 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     private boolean hasIngredients(Map<String, Integer> req) {
         for (Map.Entry<String, Integer> entry : req.entrySet()) {
-            int have = pantry.containsKey(entry.getKey()) ? pantry.get(entry.getKey()) : 0;
-            if (have < entry.getValue()) return false;
+            if (getPantryCount(entry.getKey()) < entry.getValue()) return false;
         }
         return true;
     }
 
     private void consumeIngredients(Map<String, Integer> req) {
         for (Map.Entry<String, Integer> entry : req.entrySet()) {
-            pantry.put(entry.getKey(), pantry.get(entry.getKey()) - entry.getValue());
+            pantry.put(entry.getKey(), getPantryCount(entry.getKey()) - entry.getValue());
         }
     }
 
@@ -794,7 +905,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             return;
         }
         consumeIngredients(req);
-        cookedDishes.put(dish, cookedDishes.get(dish) + 1);
+        cookedDishes.put(dish, getDishCount(dish) + 1);
 
         String msg = driverName + " selesai memasak " + dish + ".";
         setNarration(msg);
@@ -805,7 +916,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void showEatDialog() {
         List<String> options = new ArrayList<>();
         for (String dish : DISH_NAMES) {
-            int count = cookedDishes.get(dish);
+            int count = getDishCount(dish);
             if (count > 0) options.add(dish + " (" + count + ")");
         }
         if (readyCoffee > 0) options.add("Kopi Hitam (" + readyCoffee + ")");
@@ -830,13 +941,14 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
                         speak(msg);
                     } else {
                         String dishName = chosen.substring(0, chosen.lastIndexOf(" ("));
-                        cookedDishes.put(dishName, cookedDishes.get(dishName) - 1);
+                        cookedDishes.put(dishName, Math.max(0, getDishCount(dishName) - 1));
                         hunger = Math.min(100, hunger + 40);
                         energy = Math.min(100, energy + 10);
                         String msg = driverName + " menyantap " + dishName + ".";
                         setNarration(msg);
                         speak(msg);
                     }
+                    savePrefs();
                     refreshUI();
                 })
                 .show();
@@ -889,7 +1001,6 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             return;
         }
 
-        // Pembayaran otomatis saat penumpang turun
         money += currentFare;
         savePrefs();
 
@@ -920,6 +1031,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
         energy = Math.max(0, energy - 12);
         hunger = Math.max(0, hunger - 8);
         cleanliness = Math.max(0, cleanliness - 10);
+        savePrefs();
 
         String msg;
         if (hasPassenger) {
@@ -940,6 +1052,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void doSleep() {
         energy = 100;
         hunger = Math.max(0, hunger - 15);
+        savePrefs();
         String msg = driverName + " tidur nyenyak di rumah. Energi penuh.";
         setNarration(msg);
         speak(msg);
@@ -949,6 +1062,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     private void doBath() {
         cleanliness = 100;
         energy = Math.min(100, energy + 8);
+        savePrefs();
         String msg = driverName + " mandi air segar.";
         setNarration(msg);
         speak(msg);
@@ -998,18 +1112,34 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             btnGiveSnack.setAlpha(0.5f);
         }
 
-        tvPantrySummary.setText("Dapur: Beras=" + pantry.get("Beras 1kg")
-                + ", Ayam=" + pantry.get("Daging Ayam 1 Ekor")
-                + ", Telur=" + pantry.get("Telur Ayam")
-                + ", Minyak=" + pantry.get("Minyak Goreng 1L")
-                + ", Cabai=" + pantry.get("Cabai")
-                + ", Bawang=" + pantry.get("Bawang Putih & Merah")
-                + ", Sayur=" + pantry.get("Sayur Mayur")
-                + ", Garam=" + pantry.get("Garam")
-                + ", Gula=" + pantry.get("Gula Pasir")
+        tvPantrySummary.setText("Dapur: Beras=" + getPantryCount("Beras 1kg")
+                + ", Ayam=" + getPantryCount("Daging Ayam 1 Ekor")
+                + ", Telur=" + getPantryCount("Telur Ayam")
+                + ", Minyak=" + getPantryCount("Minyak Goreng 1L")
+                + ", Cabai=" + getPantryCount("Cabai")
+                + ", Bawang=" + getPantryCount("Bawang Putih & Merah")
+                + ", Sayur=" + getPantryCount("Sayur Mayur")
+                + ", Garam=" + getPantryCount("Garam")
+                + ", Gula=" + getPantryCount("Gula Pasir")
                 + ", Kopi=" + readyCoffee);
 
-        tvTtsInfo.setText("Volume TTS: " + ttsVolumePercent + "%\nKecepatan TTS: " + ttsRatePercent + "%");
+        StringBuilder cookedSb = new StringBuilder("Masakan siap: ");
+        boolean anyDish = false;
+        for (String dish : DISH_NAMES) {
+            int cnt = getDishCount(dish);
+            if (cnt > 0) {
+                if (anyDish) cookedSb.append(", ");
+                cookedSb.append(dish).append(" (").append(cnt).append(")");
+                anyDish = true;
+            }
+        }
+        if (!anyDish) cookedSb.append("Belum ada");
+        tvCookedSummary.setText(cookedSb.toString());
+
+        tvTtsInfo.setText("Volume TTS & Backsound: " + ttsVolumePercent + "%\nKecepatan TTS: " + ttsRatePercent + "%");
+        if (btnToggleBacksound != null) {
+            btnToggleBacksound.setText("Backsound: " + (backsoundEnabled ? "ON" : "OFF"));
+        }
 
         if (hasPassenger) {
             tvPassengerStatus.setText("PENUMPANG AKTIF: " + passengerName + " -> " + destination
@@ -1065,10 +1195,28 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        syncBacksoundAudio();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (backsoundPlayer != null && backsoundPlayer.isPlaying()) {
+            backsoundPlayer.pause();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         if (tts != null) {
             tts.stop();
             tts.shutdown();
+        }
+        if (backsoundPlayer != null) {
+            backsoundPlayer.release();
+            backsoundPlayer = null;
         }
         super.onDestroy();
     }
