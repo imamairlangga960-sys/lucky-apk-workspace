@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.lisa01'
+    namespace 'com.olla'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.lisa01"
+        applicationId "com.olla"
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName "2.3.0.2.8.9"
+        versionCode 3
+        versionName "2.3.0.2.9.9"
     }
 
     buildTypes {
