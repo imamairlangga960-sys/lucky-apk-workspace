@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.olla'
+    namespace 'com.olla1'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.olla"
+        applicationId "com.olla1"
         minSdk 24
         targetSdk 34
         versionCode 3
