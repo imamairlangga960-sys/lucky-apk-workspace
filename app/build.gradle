@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.olla1'
+    namespace 'com.arjuno'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.olla1"
+        applicationId "com.arjuno"
         minSdk 24
         targetSdk 34
         versionCode 3
-        versionName "2.3.0.2.9.9"
+        versionName "2.3.0.2.1.9"
     }
 
     buildTypes {
