@@ -28,10 +28,12 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TimeZone;
 
 public class MainActivity extends AppCompatActivity {
@@ -69,6 +71,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean welcomeSpoken = false;
     private ToneGenerator toneGen;
 
+    private final Handler sfxHandler = new Handler(Looper.getMainLooper());
     private final Handler tripHandler = new Handler(Looper.getMainLooper());
     private Runnable tripRunnable = null;
 
@@ -148,14 +151,19 @@ public class MainActivity extends AppCompatActivity {
         final long price;
         final int staminaBonus;
         final int loveBonus;
+        final int sleepBonus;
+        final int cookBonus;
 
-        StoreItem(String id, String name, String category, long price, int staminaBonus, int loveBonus) {
+        StoreItem(String id, String name, String category, long price,
+                  int staminaBonus, int loveBonus, int sleepBonus, int cookBonus) {
             this.id = id;
             this.name = name;
             this.category = category;
             this.price = price;
             this.staminaBonus = staminaBonus;
             this.loveBonus = loveBonus;
+            this.sleepBonus = sleepBonus;
+            this.cookBonus = cookBonus;
         }
     }
 
@@ -206,7 +214,13 @@ public class MainActivity extends AppCompatActivity {
     private Trip activeTrip = null;
     private AlertDialog swalayanDialog = null;
     private AlertDialog generalStoreDialog = null;
+    private AlertDialog showroomDialog = null;
+    private AlertDialog spbuDialog = null;
     private AlertDialog homeDialog = null;
+    private AlertDialog settingsDialog = null;
+
+    private String selectedSwalayanCategory = "Semua";
+    private String selectedStoreCategory = "Semua";
 
     private final List<Area> serviceAreas = new ArrayList<>();
     private final List<Motorcycle> showroomMotors = new ArrayList<>();
@@ -215,7 +229,8 @@ public class MainActivity extends AppCompatActivity {
     private final Map<String, Integer> inventory = new HashMap<>();
     private final Map<String, Integer> storeInventory = new HashMap<>();
     private final Random random = new Random();
-    private final Locale localeId = new Locale("id", "ID");
+    private final Locale localeId = Locale.forLanguageTag("id-ID");
+    private final NumberFormat rupiahFormat = NumberFormat.getCurrencyInstance(localeId);
 
     private TextView tvHeader;
     private TextView tvClock;
@@ -234,6 +249,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        rupiahFormat.setMaximumFractionDigits(0);
 
         initAreas();
         initShowroomMotors();
@@ -320,45 +337,99 @@ public class MainActivity extends AppCompatActivity {
     private void initSwalayanItems() {
         swalayanItems.clear();
 
-        swalayanItems.add(new GroceryItem("gula", "Gula Pasir (1 kg)", "Pokok", 16_000L, 0, 0, 0));
+        // Bahan Pokok
+        swalayanItems.add(new GroceryItem("gula", "Gula Pasir (1 kg)", "Pokok", 17_500L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("garam", "Garam Dapur", "Pokok", 5_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("minyak", "Minyak Goreng (1 L)", "Pokok", 18_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", "Pokok", 72_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", "Pokok", 14_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("minyak", "Minyak Goreng (1 L)", "Pokok", 18_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", "Pokok", 74_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", "Pokok", 15_000L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("telur", "Telur Ayam (1 kg)", "Pokok", 28_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", "Pokok", 10_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", "Pokok", 11_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", "Pokok", 10_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", "Pokok", 11_500L, 0, 0, 0));
 
-        swalayanItems.add(new GroceryItem("sabun_mandi", "Sabun Mandi", "Perawatan", 7_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("sampo", "Sampo", "Perawatan", 18_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("sikat_gigi", "Sikat Gigi", "Perawatan", 8_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("pasta_gigi", "Pasta Gigi", "Perawatan", 12_000L, 0, 0, 0));
+        // Perawatan Diri
+        swalayanItems.add(new GroceryItem("sabun_mandi", "Sabun Mandi Cair", "Perawatan", 18_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sampo", "Sampo Botol Kecil", "Perawatan", 19_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sikat_gigi", "Sikat Gigi", "Perawatan", 8_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("pasta_gigi", "Pasta Gigi", "Perawatan", 12_500L, 0, 0, 0));
 
-        swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", "Instan", 4_000L, 4, 15, 0));
-        swalayanItems.add(new GroceryItem("mie_kuah", "Mie Berkuah Instan", "Instan", 4_000L, 4, 15, 5));
-        swalayanItems.add(new GroceryItem("nugget", "Nugget", "Instan", 26_000L, 6, 25, 0));
+        // Makanan Instan
+        swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", "Instan", 3_500L, 4, 15, 0));
+        swalayanItems.add(new GroceryItem("mie_kuah", "Mie Berkuah Instan", "Instan", 3_500L, 4, 15, 5));
+        swalayanItems.add(new GroceryItem("nugget", "Nugget Ayam (250g)", "Instan", 27_000L, 6, 25, 0));
+
+        // Bermacam-macam Roti
+        swalayanItems.add(new GroceryItem("roti_tawar", "Roti Tawar Kupas", "Roti", 16_000L, 5, 22, 0));
+        swalayanItems.add(new GroceryItem("roti_cokelat", "Roti Sobek Cokelat", "Roti", 13_500L, 5, 18, 0));
+        swalayanItems.add(new GroceryItem("roti_keju", "Roti Isi Keju", "Roti", 6_500L, 3, 12, 0));
+        swalayanItems.add(new GroceryItem("roti_sosis", "Roti Sosis", "Roti", 7_500L, 4, 14, 0));
+        swalayanItems.add(new GroceryItem("roti_sisir", "Roti Sisir Mentega", "Roti", 12_000L, 4, 16, 0));
+        swalayanItems.add(new GroceryItem("donut", "Donat Gula / Cokelat", "Roti", 6_000L, 3, 10, 0));
+
+        // Bermacam-macam Makanan Ringan (Snack)
+        swalayanItems.add(new GroceryItem("keripik_kentang", "Keripik Kentang", "Snack", 12_500L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("keripik_singkong", "Keripik Singkong Pedas", "Snack", 10_000L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("kacang_kulit", "Kacang Kulit Panggang", "Snack", 11_000L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("wafer_cokelat", "Wafer Cokelat", "Snack", 9_500L, 3, 9, 0));
+        swalayanItems.add(new GroceryItem("biskuit_krim", "Biskuit Krim", "Snack", 10_500L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("cokelat_batang", "Cokelat Batang", "Snack", 14_000L, 6, 8, 0));
+        swalayanItems.add(new GroceryItem("popcorn", "Popcorn Karamel", "Snack", 13_000L, 3, 10, 0));
+
+        // Bermacam-macam Minuman
+        swalayanItems.add(new GroceryItem("air_mineral", "Air Mineral (600 ml)", "Minuman", 3_500L, 2, 0, 22));
+        swalayanItems.add(new GroceryItem("teh_botol", "Teh Botol / Melati", "Minuman", 5_500L, 3, 0, 20));
+        swalayanItems.add(new GroceryItem("kopi_kaleng", "Kopi Siap Minum", "Minuman", 8_500L, 8, 0, 15));
+        swalayanItems.add(new GroceryItem("isotonik", "Minuman Isotonik", "Minuman", 7_500L, 10, 0, 24));
         swalayanItems.add(new GroceryItem("coca_cola", "Coca-Cola", "Minuman", 7_000L, 2, 0, 18));
         swalayanItems.add(new GroceryItem("sprite", "Sprite", "Minuman", 7_000L, 2, 0, 18));
         swalayanItems.add(new GroceryItem("fanta", "Fanta", "Minuman", 7_000L, 2, 0, 18));
-        swalayanItems.add(new GroceryItem("susu_kecil", "Susu Kotak Kecil", "Minuman", 6_000L, 4, 5, 14));
-        swalayanItems.add(new GroceryItem("susu_besar", "Susu Kotak Besar", "Minuman", 19_000L, 8, 12, 26));
+        swalayanItems.add(new GroceryItem("susu_kecil", "Susu UHT Kecil (250 ml)", "Minuman", 6_500L, 4, 5, 14));
+        swalayanItems.add(new GroceryItem("susu_besar", "Susu UHT Besar (1 L)", "Minuman", 19_500L, 8, 12, 26));
+        swalayanItems.add(new GroceryItem("jus_jeruk", "Jus Jeruk Kemasan", "Minuman", 8_000L, 4, 2, 18));
+        swalayanItems.add(new GroceryItem("yogurt", "Minuman Yogurt", "Minuman", 9_500L, 5, 6, 14));
 
+        // Bermacam-macam Es Krim
+        swalayanItems.add(new GroceryItem("eskrim_stik_cokelat", "Es Krim Stik Cokelat", "Es Krim", 6_500L, 5, 4, 10));
+        swalayanItems.add(new GroceryItem("eskrim_cone", "Es Krim Cone Vanila", "Es Krim", 8_500L, 6, 6, 10));
+        swalayanItems.add(new GroceryItem("eskrim_cup", "Es Krim Cup Stroberi", "Es Krim", 7_000L, 5, 5, 10));
+        swalayanItems.add(new GroceryItem("eskrim_sandwich", "Es Krim Sandwich", "Es Krim", 10_000L, 7, 8, 8));
+        swalayanItems.add(new GroceryItem("eskrim_almond", "Es Krim Cokelat Almond", "Es Krim", 15_000L, 10, 8, 10));
+        swalayanItems.add(new GroceryItem("eskrim_pint", "Es Krim Keluarga (350 ml)", "Es Krim", 28_000L, 14, 14, 14));
+
+        // Obat & Suplemen
         swalayanItems.add(new GroceryItem("obat_pegal", "Obat Pereda Pegal", "Obat", 12_000L, 18, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_pusing", "Obat Sakit Kepala", "Obat", 6_000L, 12, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_flu", "Obat Flu & Batuk", "Obat", 10_500L, 15, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_maag", "Obat Maag", "Obat", 9_500L, 14, 5, 0));
+        swalayanItems.add(new GroceryItem("minyak_kayu_putih", "Minyak Kayu Putih", "Obat", 16_000L, 16, 0, 0));
+        swalayanItems.add(new GroceryItem("plester_luka", "Plester Luka (Isi 10)", "Obat", 8_000L, 8, 0, 0));
         swalayanItems.add(new GroceryItem("suplemen_stamina", "Suplemen Stamina", "Suplemen", 20_000L, 35, 0, 5));
+        swalayanItems.add(new GroceryItem("vitamin_c", "Vitamin C", "Suplemen", 14_000L, 22, 0, 5));
     }
 
     private void initGeneralStoreItems() {
         generalStoreItems.clear();
 
-        generalStoreItems.add(new StoreItem("spatula", "Spatula", "Dapur", 35_000L, 2, 2));
-        generalStoreItems.add(new StoreItem("peralatan_makan_minum", "Peralatan Makan dan Minum", "Dapur", 95_000L, 3, 4));
-        generalStoreItems.add(new StoreItem("wajan", "Wajan", "Dapur", 125_000L, 4, 4));
-        generalStoreItems.add(new StoreItem("kipas_angin", "Kipas Angin", "Elektronik", 260_000L, 8, 6));
-        generalStoreItems.add(new StoreItem("kompor", "Kompor", "Dapur", 380_000L, 6, 6));
-        generalStoreItems.add(new StoreItem("lemari", "Lemari", "Perabot", 1_150_000L, 5, 10));
-        generalStoreItems.add(new StoreItem("kasur_bantal_guling", "Kasur, Bantal dan Guling", "Kamar", 1_350_000L, 18, 12));
-        generalStoreItems.add(new StoreItem("televisi", "Televisi", "Elektronik", 1_850_000L, 10, 14));
-        generalStoreItems.add(new StoreItem("kulkas", "Kulkas", "Elektronik", 2_150_000L, 12, 14));
+        // Peralatan Rumah Tangga (Dapur, Kamar, Kebersihan, Perabot)
+        generalStoreItems.add(new StoreItem("spatula", "Spatula Silikon / Kayu", "Rumah Tangga", 25_000L, 1, 2, 0, 2));
+        generalStoreItems.add(new StoreItem("sapu_pel", "Sapu & Pel Lantai Set", "Rumah Tangga", 65_000L, 2, 3, 2, 0));
+        generalStoreItems.add(new StoreItem("peralatan_makan_minum", "Peralatan Makan & Minum (12 pcs)", "Rumah Tangga", 85_000L, 2, 4, 0, 3));
+        generalStoreItems.add(new StoreItem("wajan", "Wajan Anti Lengket 28cm", "Rumah Tangga", 115_000L, 3, 4, 0, 5));
+        generalStoreItems.add(new StoreItem("panci_set", "Panci Kukus & Rebus Set", "Rumah Tangga", 175_000L, 3, 5, 0, 6));
+        generalStoreItems.add(new StoreItem("kompor", "Kompor Gas 2 Tungku", "Rumah Tangga", 345_000L, 4, 6, 0, 10));
+        generalStoreItems.add(new StoreItem("lemari", "Lemari Pakaian 2 Pintu", "Rumah Tangga", 980_000L, 4, 9, 4, 0));
+        generalStoreItems.add(new StoreItem("kasur_bantal_guling", "Kasur Busa, Bantal & Guling", "Rumah Tangga", 1_250_000L, 10, 12, 12, 0));
+
+        // Peralatan Elektronik (Bonus tidur & masak)
+        generalStoreItems.add(new StoreItem("lampu_led", "Lampu LED Hemat Energi", "Elektronik", 38_000L, 1, 2, 2, 1));
+        generalStoreItems.add(new StoreItem("teko_listrik", "Teko Listrik (Kettle)", "Elektronik", 145_000L, 2, 3, 0, 4));
+        generalStoreItems.add(new StoreItem("kipas_angin", "Kipas Angin Berdiri", "Elektronik", 245_000L, 5, 6, 6, 0));
+        generalStoreItems.add(new StoreItem("rice_cooker", "Rice Cooker / Magic Com", "Elektronik", 310_000L, 4, 7, 0, 9));
+        generalStoreItems.add(new StoreItem("dispenser", "Dispenser Air Galon", "Elektronik", 420_000L, 4, 6, 4, 3));
+        generalStoreItems.add(new StoreItem("microwave", "Microwave Oven", "Elektronik", 950_000L, 5, 8, 0, 12));
+        generalStoreItems.add(new StoreItem("televisi", "Smart TV 32 Inch", "Elektronik", 1_750_000L, 6, 13, 6, 0));
+        generalStoreItems.add(new StoreItem("kulkas", "Kulkas 2 Pintu", "Elektronik", 2_350_000L, 7, 14, 3, 10));
+        generalStoreItems.add(new StoreItem("ac_rumah", "AC Split 0.5 PK", "Elektronik", 2_650_000L, 9, 14, 14, 0));
     }
 
     private void initShowroomMotors() {
@@ -522,7 +593,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void initToneGenerator() {
         try {
-            toneGen = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+            int vol = Math.max(10, Math.min(100, ttsVolumePercent));
+            toneGen = new ToneGenerator(AudioManager.STREAM_MUSIC, vol);
         } catch (RuntimeException ignored) {
             toneGen = null;
         }
@@ -546,25 +618,68 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void speak(String text) {
-        speakWithSettings(text, ttsVolumePercent, ttsRatePercent);
+        speakWithSettings(text, ttsVolumePercent, ttsRatePercent, TextToSpeech.QUEUE_FLUSH);
     }
 
-    private void speakWithSettings(String text, int volumePercent, int ratePercent) {
+    private void speakQueued(String text) {
+        speakWithSettings(text, ttsVolumePercent, ttsRatePercent, TextToSpeech.QUEUE_ADD);
+    }
+
+    private void speakWithSettings(String text, int volumePercent, int ratePercent, int queueMode) {
         if (!ttsReady || tts == null || volumePercent <= 0) return;
         float vol = clamp(volumePercent) / 100f;
         float rate = clampRate(ratePercent) / 100f;
         tts.setSpeechRate(rate);
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "os_ojek_utt");
+        tts.speak(text, queueMode, params, "os_ojek_utt");
     }
 
     private void playTone(int toneType) {
-        if (toneGen != null) {
-            try {
-                toneGen.startTone(toneType, 180);
-            } catch (RuntimeException ignored) {
-            }
+        if (ttsVolumePercent <= 0 || toneGen == null) return;
+        try {
+            toneGen.startTone(toneType, 180);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void playPurchaseSfx() {
+        if (ttsVolumePercent <= 0 || toneGen == null) return;
+        try {
+            toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 110);
+            sfxHandler.postDelayed(() -> {
+                if (toneGen != null && ttsVolumePercent > 0) {
+                    try {
+                        toneGen.startTone(ToneGenerator.TONE_PROP_ACK, 150);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }, 130L);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void playMotorBuySfx() {
+        if (ttsVolumePercent <= 0 || toneGen == null) return;
+        try {
+            toneGen.startTone(ToneGenerator.TONE_PROP_ACK, 120);
+            sfxHandler.postDelayed(() -> {
+                if (toneGen != null && ttsVolumePercent > 0) {
+                    try {
+                        toneGen.startTone(ToneGenerator.TONE_PROP_BEEP2, 140);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }, 140L);
+            sfxHandler.postDelayed(() -> {
+                if (toneGen != null && ttsVolumePercent > 0) {
+                    try {
+                        toneGen.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 220);
+                    } catch (RuntimeException ignored) {
+                    }
+                }
+            }, 300L);
+        } catch (RuntimeException ignored) {
         }
     }
 
@@ -685,7 +800,10 @@ public class MainActivity extends AppCompatActivity {
         return getStoreQty("spatula") > 0
                 || getStoreQty("peralatan_makan_minum") > 0
                 || getStoreQty("wajan") > 0
-                || getStoreQty("kompor") > 0;
+                || getStoreQty("panci_set") > 0
+                || getStoreQty("kompor") > 0
+                || getStoreQty("rice_cooker") > 0
+                || getStoreQty("microwave") > 0;
     }
 
     private boolean hasBathGear() {
@@ -695,13 +813,66 @@ public class MainActivity extends AppCompatActivity {
                 || getInvQty("pasta_gigi") > 0;
     }
 
+    private int getElectronicsCount() {
+        int count = 0;
+        for (StoreItem item : generalStoreItems) {
+            if ("Elektronik".equals(item.category)) {
+                count += getStoreQty(item.id);
+            }
+        }
+        return count;
+    }
+
+    private int getSleepElectronicsBonus() {
+        int raw = 0;
+        for (StoreItem item : generalStoreItems) {
+            int qty = getStoreQty(item.id);
+            if (qty > 0 && item.sleepBonus > 0) {
+                raw += item.sleepBonus;
+            }
+        }
+        return Math.min(25, raw);
+    }
+
+    private int getCookElectronicsBonus() {
+        int raw = 0;
+        for (StoreItem item : generalStoreItems) {
+            int qty = getStoreQty(item.id);
+            if (qty > 0 && item.cookBonus > 0) {
+                raw += item.cookBonus;
+            }
+        }
+        return Math.min(25, raw);
+    }
+
+    private List<String> getSwalayanCategories() {
+        Set<String> set = new LinkedHashSet<>();
+        set.add("Semua");
+        for (GroceryItem item : swalayanItems) {
+            set.add(item.category);
+        }
+        return new ArrayList<>(set);
+    }
+
+    private List<String> getStoreCategories() {
+        Set<String> set = new LinkedHashSet<>();
+        set.add("Semua");
+        for (StoreItem item : generalStoreItems) {
+            set.add(item.category);
+        }
+        return new ArrayList<>(set);
+    }
+
     private void doEmergencyGig() {
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
         if (stamina < 10) {
-            notifyUser("Stamina terlalu habis. Pulang ke rumah dulu.", ToneGenerator.TONE_PROP_NACK);
+            stamina = clamp(stamina + 15);
+            saveState();
+            refreshUI();
+            notifyUser("Istirahat darurat di pinggir jalan. Stamina naik menjadi " + stamina + " persen.", ToneGenerator.TONE_PROP_BEEP);
             return;
         }
         savingsBalance += EMERGENCY_GIG_PAY;
@@ -722,23 +893,30 @@ public class MainActivity extends AppCompatActivity {
 
         dismissDialogSafely(swalayanDialog);
 
+        List<String> categories = getSwalayanCategories();
+        int currentCatIdx = Math.max(0, categories.indexOf(selectedSwalayanCategory));
+
+        List<GroceryItem> filtered = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (GroceryItem item : swalayanItems) {
+            if (!"Semua".equals(selectedSwalayanCategory) && !item.category.equals(selectedSwalayanCategory)) {
+                continue;
+            }
+            filtered.add(item);
             int qty = getInvQty(item.id);
-            String effect = item.staminaDelta > 0 ? " | Stamina +" + item.staminaDelta + "%" : "";
+            String effect = item.staminaDelta > 0 ? " | Sta +" + item.staminaDelta + "%" : "";
             labels.add("[" + item.category + "] " + item.name + " - " + formatRupiah(item.price)
-                    + " (Stok rumah: " + qty + effect + ")");
+                    + " (Stok: " + qty + effect + ")");
         }
 
         swalayanDialog = new AlertDialog.Builder(this)
-                .setTitle(swalayanName + " | Saldo " + formatRupiah(savingsBalance))
+                .setTitle(swalayanName + " [" + selectedSwalayanCategory + "] | " + formatRupiah(savingsBalance))
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    GroceryItem chosen = swalayanItems.get(which);
+                    GroceryItem chosen = filtered.get(which);
                     if (savingsBalance < chosen.price) {
-                        notifyUser(
-                                "Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".",
-                                ToneGenerator.TONE_PROP_NACK
-                        );
+                        playTone(ToneGenerator.TONE_PROP_NACK);
+                        toast("Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".");
+                        speakQueued("Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".");
                         openSwalayanDialog();
                         return;
                     }
@@ -757,14 +935,27 @@ public class MainActivity extends AppCompatActivity {
                     String bonusMsg = chosen.staminaDelta > 0
                             ? " Stamina bertambah " + chosen.staminaDelta + " persen."
                             : "";
-                    notifyUser(
-                            "Membeli " + chosen.name + " di " + swalayanName + " seharga "
-                                    + formatRupiah(chosen.price) + "." + bonusMsg,
-                            ToneGenerator.TONE_PROP_BEEP
-                    );
+                    String msg = "Membeli " + chosen.name + " di " + swalayanName + " seharga "
+                            + formatRupiah(chosen.price) + "." + bonusMsg;
+                    playPurchaseSfx();
+                    toast(msg);
+                    speakQueued(msg);
                     openSwalayanDialog();
                 })
-                .setNegativeButton("Selesai / Tutup", (dialog, which) -> swalayanDialog = null)
+                .setNeutralButton("Filter (" + categories.get(currentCatIdx) + ")", (dialog, which) -> {
+                    swalayanDialog = null;
+                    openCategoryFilterDialog(
+                            "Filter Kategori " + swalayanName,
+                            categories,
+                            currentCatIdx,
+                            chosenCat -> {
+                                selectedSwalayanCategory = chosenCat;
+                                openSwalayanDialog();
+                            },
+                            this::openSwalayanDialog
+                    );
+                })
+                .setNegativeButton("Tutup", (dialog, which) -> swalayanDialog = null)
                 .create();
 
         swalayanDialog.show();
@@ -779,22 +970,32 @@ public class MainActivity extends AppCompatActivity {
 
         dismissDialogSafely(generalStoreDialog);
 
+        List<String> categories = getStoreCategories();
+        int currentCatIdx = Math.max(0, categories.indexOf(selectedStoreCategory));
+
+        List<StoreItem> filtered = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (StoreItem item : generalStoreItems) {
+            if (!"Semua".equals(selectedStoreCategory) && !item.category.equals(selectedStoreCategory)) {
+                continue;
+            }
+            filtered.add(item);
             int qty = getStoreQty(item.id);
+            StringBuilder bonus = new StringBuilder();
+            if (item.sleepBonus > 0) bonus.append(" Tidur+").append(item.sleepBonus);
+            if (item.cookBonus > 0) bonus.append(" Masak+").append(item.cookBonus);
             labels.add("[" + item.category + "] " + item.name + " - " + formatRupiah(item.price)
-                    + " (Dimiliki: " + qty + ")");
+                    + " (Dimiliki: " + qty + bonus + ")");
         }
 
         generalStoreDialog = new AlertDialog.Builder(this)
-                .setTitle(generalStoreName + " | Saldo " + formatRupiah(savingsBalance))
+                .setTitle(generalStoreName + " [" + selectedStoreCategory + "] | " + formatRupiah(savingsBalance))
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    StoreItem chosen = generalStoreItems.get(which);
+                    StoreItem chosen = filtered.get(which);
                     if (savingsBalance < chosen.price) {
-                        notifyUser(
-                                "Saldo tabungan tidak cukup untuk membeli " + chosen.name + " di " + generalStoreName + ".",
-                                ToneGenerator.TONE_PROP_NACK
-                        );
+                        playTone(ToneGenerator.TONE_PROP_NACK);
+                        toast("Saldo tabungan tidak cukup untuk membeli " + chosen.name + " di " + generalStoreName + ".");
+                        speakQueued("Saldo tabungan tidak cukup untuk membeli " + chosen.name + ".");
                         openGeneralStoreDialog();
                         return;
                     }
@@ -809,17 +1010,56 @@ public class MainActivity extends AppCompatActivity {
                     saveState();
                     refreshUI();
 
-                    notifyUser(
-                            "Membeli " + chosen.name + " di " + generalStoreName + " seharga "
-                                    + formatRupiah(chosen.price) + ".",
-                            ToneGenerator.TONE_PROP_BEEP
-                    );
+                    String msg = "Membeli " + chosen.name + " di " + generalStoreName + " seharga "
+                            + formatRupiah(chosen.price) + ".";
+                    playPurchaseSfx();
+                    toast(msg);
+                    speakQueued(msg);
                     openGeneralStoreDialog();
                 })
-                .setNegativeButton("Selesai / Tutup", (dialog, which) -> generalStoreDialog = null)
+                .setNeutralButton("Filter (" + categories.get(currentCatIdx) + ")", (dialog, which) -> {
+                    generalStoreDialog = null;
+                    openCategoryFilterDialog(
+                            "Filter Kategori " + generalStoreName,
+                            categories,
+                            currentCatIdx,
+                            chosenCat -> {
+                                selectedStoreCategory = chosenCat;
+                                openGeneralStoreDialog();
+                            },
+                            this::openGeneralStoreDialog
+                    );
+                })
+                .setNegativeButton("Tutup", (dialog, which) -> generalStoreDialog = null)
                 .create();
 
         generalStoreDialog.show();
+    }
+
+    private interface CategorySelectedCallback {
+        void onSelected(String category);
+    }
+
+    private void openCategoryFilterDialog(String title,
+                                           List<String> categories,
+                                           int currentIdx,
+                                           CategorySelectedCallback onSelected,
+                                           Runnable onCancel) {
+        if (!canShowDialog()) return;
+        String[] arr = categories.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(arr, currentIdx, (dialog, which) -> {
+                    dialog.dismiss();
+                    onSelected.onSelected(categories.get(which));
+                })
+                .setNegativeButton("Kembali", (dialog, which) -> {
+                    if (onCancel != null) onCancel.run();
+                })
+                .setOnCancelListener(dialog -> {
+                    if (onCancel != null) onCancel.run();
+                })
+                .show();
     }
 
     private String pickStreet(Area area) {
@@ -966,6 +1206,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        dismissDialogSafely(showroomDialog);
+
         int driverLevel = getDriverLevel();
         Motorcycle currentMotor = getActiveMotor();
 
@@ -1005,7 +1247,12 @@ public class MainActivity extends AppCompatActivity {
             fuelLiters = chosen.tankLiters;
             saveState();
             refreshUI();
-            notifyUser("Selamat, membeli " + chosen.name + " seharga " + formatRupiah(chosen.price) + ".", ToneGenerator.TONE_PROP_ACK);
+
+            String msg = "Selamat, membeli " + chosen.name + " seharga " + formatRupiah(chosen.price)
+                    + ". Tangki penuh " + formatLiters(chosen.tankLiters) + ".";
+            playMotorBuySfx();
+            toast(msg);
+            speak(msg);
         });
 
         if (!currentMotor.starterBike && currentMotor.price > 0L) {
@@ -1029,8 +1276,9 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        builder.setNegativeButton("Tutup", null);
-        builder.show();
+        builder.setNegativeButton("Tutup", (dialog, which) -> showroomDialog = null);
+        showroomDialog = builder.create();
+        showroomDialog.show();
     }
 
     private void openSpbuDialog() {
@@ -1039,6 +1287,8 @@ public class MainActivity extends AppCompatActivity {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
+
+        dismissDialogSafely(spbuDialog);
 
         Motorcycle motor = getActiveMotor();
         double needed = motor.tankLiters - fuelLiters;
@@ -1121,10 +1371,11 @@ public class MainActivity extends AppCompatActivity {
 
         updateSummary.run();
 
-        new AlertDialog.Builder(this)
+        spbuDialog = new AlertDialog.Builder(this)
                 .setTitle("SPBU Surabaya & Sidoarjo")
                 .setView(container)
                 .setPositiveButton("Isi Bensin", (dialog, which) -> {
+                    spbuDialog = null;
                     String name = fuelNames[selectedFuelIdx[0]];
                     long totalCost = fuelPrices[selectedFuelIdx[0]] * selectedLiters[0];
                     if (savingsBalance < totalCost) {
@@ -1140,15 +1391,23 @@ public class MainActivity extends AppCompatActivity {
 
                     saveState();
                     refreshUI();
-                    notifyUser("Isi " + name + " " + selectedLiters[0] + " liter, total " + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters) + ".", ToneGenerator.TONE_PROP_BEEP);
+                    playPurchaseSfx();
+                    String msg = "Isi " + name + " " + selectedLiters[0] + " liter, total " + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters) + ".";
+                    toast(msg);
+                    speak(msg);
                 })
-                .setNegativeButton("Batal", null)
-                .show();
+                .setNegativeButton("Batal", (dialog, which) -> spbuDialog = null)
+                .create();
+        spbuDialog.show();
     }
 
     private String buildHomeStatusText() {
         boolean hasKitchen = hasKitchenGear();
         boolean hasBath = hasBathGear();
+        int electronicsCount = getElectronicsCount();
+        int sleepBonus = getSleepElectronicsBonus();
+        int cookBonus = getCookElectronicsBonus();
+
         int ownedAppliances = 0;
         for (StoreItem item : generalStoreItems) {
             ownedAppliances += getStoreQty(item.id);
@@ -1162,7 +1421,8 @@ public class MainActivity extends AppCompatActivity {
         sb.append("• Tidur: Tikar saja (bawaan)\n");
         sb.append("• Dapur: ").append(hasKitchen ? "Ada peralatan masak" : "KOSONG (beli di " + generalStoreName + ")").append("\n");
         sb.append("• Mandi: ").append(hasBath ? "Ada perlengkapan mandi" : "KOSONG (beli di " + swalayanName + ")").append("\n");
-        sb.append("• Perabot/Elektronik: ").append(ownedAppliances).append(" item\n");
+        sb.append("• Elektronik: ").append(electronicsCount).append(" unit (Tidur +").append(sleepBonus).append("%, Masak +").append(cookBonus).append("%)\n");
+        sb.append("• Total Perabot & Elektronik: ").append(ownedAppliances).append(" item\n");
 
         if (!hasKitchen || !hasBath) {
             sb.append("\nCatatan: Rumah masih polos. Belanja dulu agar istirahat, masak, dan mandi lebih maksimal.");
@@ -1193,11 +1453,8 @@ public class MainActivity extends AppCompatActivity {
         dismissDialogSafely(homeDialog);
 
         boolean hasKitchen = hasKitchenGear();
-        int ownedAppliances = 0;
-        for (StoreItem item : generalStoreItems) {
-            ownedAppliances += getStoreQty(item.id);
-        }
-        final int applianceBonus = Math.min(20, ownedAppliances * 2);
+        final int sleepElectronicsBonus = getSleepElectronicsBonus();
+        final int cookElectronicsBonus = getCookElectronicsBonus();
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout container = new LinearLayout(this);
@@ -1216,7 +1473,7 @@ public class MainActivity extends AppCompatActivity {
         container.addView(tvActivityLog);
 
         Button btnSleepMat = new Button(this);
-        btnSleepMat.setText("Tidur di Tikar (Tetap di Rumah)");
+        btnSleepMat.setText("Tidur di Tikar (Bonus Elektronik +" + sleepElectronicsBonus + "%)");
         btnSleepMat.setAllCaps(false);
         container.addView(btnSleepMat);
 
@@ -1234,7 +1491,9 @@ public class MainActivity extends AppCompatActivity {
         final Button btnEat = new Button(this);
         btnEat.setText(usableFood.isEmpty()
                 ? "Makan / Masak (Stok Makanan Kosong)"
-                : (hasKitchen ? "Masak & Makan di Rumah (" + usableFood.size() + " stok)" : "Makan Darurat Tanpa Dapur (" + usableFood.size() + " stok)"));
+                : (hasKitchen
+                ? "Masak & Makan (Bonus Elektronik +" + cookElectronicsBonus + "%)"
+                : "Makan Darurat Tanpa Dapur (" + usableFood.size() + " stok)"));
         btnEat.setAllCaps(false);
         btnEat.setEnabled(!usableFood.isEmpty());
         container.addView(btnEat);
@@ -1251,8 +1510,9 @@ public class MainActivity extends AppCompatActivity {
                 .create();
 
         btnSleepMat.setOnClickListener(v -> {
-            int staGain = 25 + (applianceBonus / 2);
-            int loveGain = 5 + (applianceBonus / 4);
+            int bonus = getSleepElectronicsBonus();
+            int staGain = 25 + bonus;
+            int loveGain = 5 + (bonus / 4);
             stamina = clamp(stamina + staGain);
             hunger = clamp(hunger - 5);
             thirst = clamp(thirst - 5);
@@ -1260,7 +1520,7 @@ public class MainActivity extends AppCompatActivity {
             saveState();
             refreshUI();
 
-            String msg = "Tidur di tikar di " + homeAddress + ". Stamina +" + staGain + "%.";
+            String msg = "Tidur di rumah. Stamina +" + staGain + "% (bonus elektronik +" + bonus + "%).";
             tvRoom.setText(buildHomeStatusText());
             tvActivityLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
@@ -1282,7 +1542,8 @@ public class MainActivity extends AppCompatActivity {
                     break;
                 }
             }
-            stamina = clamp(stamina + 18 + (applianceBonus / 2));
+            int bonus = getSleepElectronicsBonus() / 2;
+            stamina = clamp(stamina + 18 + bonus);
             love = clamp(love + 8);
             saveState();
             refreshUI();
@@ -1311,15 +1572,17 @@ public class MainActivity extends AppCompatActivity {
                         if (curQty <= 0) return;
                         inventory.put(item.id, curQty - 1);
 
+                        int elecCookBonus = getCookElectronicsBonus();
                         int kitchenBonus = hasKitchen ? 10 : 0;
-                        stamina = clamp(stamina + item.staminaDelta + kitchenBonus + (applianceBonus / 2));
-                        hunger = clamp(hunger + item.hungerDelta + (hasKitchen ? 8 : 0));
+                        stamina = clamp(stamina + item.staminaDelta + kitchenBonus + (elecCookBonus / 2));
+                        hunger = clamp(hunger + item.hungerDelta + (hasKitchen ? 8 : 0) + (elecCookBonus / 2));
                         thirst = clamp(thirst + item.thirstDelta);
                         love = clamp(love + (hasKitchen ? 6 : 2));
                         saveState();
                         refreshUI();
 
-                        String msg = (hasKitchen ? "Memasak dan menikmati " : "Menikmati bekal ") + item.name + " di rumah.";
+                        String msg = (hasKitchen ? "Memasak dan menikmati " : "Menikmati bekal ")
+                                + item.name + " (bonus elektronik +" + elecCookBonus + "%).";
                         tvRoom.setText(buildHomeStatusText());
                         tvActivityLog.setText("Terakhir: " + msg);
                         notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
@@ -1329,16 +1592,16 @@ public class MainActivity extends AppCompatActivity {
                         btnEat.setEnabled(!usableFood.isEmpty());
                         btnEat.setText(usableFood.isEmpty()
                                 ? "Makan / Masak (Stok Makanan Kosong)"
-                                : (hasKitchen ? "Masak & Makan di Rumah (" + usableFood.size() + " stok)" : "Makan Darurat Tanpa Dapur (" + usableFood.size() + " stok)"));
+                                : (hasKitchen
+                                ? "Masak & Makan (Bonus Elektronik +" + getCookElectronicsBonus() + "%)"
+                                : "Makan Darurat Tanpa Dapur (" + usableFood.size() + " stok)"));
                     })
                     .setNegativeButton("Kembali ke Ruang Rumah", null)
                     .create();
             foodDialog.show();
         });
 
-        String ttsIntro = "Masuk ke rumah di " + homeAddress + ". Hanya ada tikar untuk tidur.";
-        if (!hasKitchen) ttsIntro += " Peralatan dapur belum ada.";
-        if (!hasBathGear()) ttsIntro += " Peralatan mandi belum ada.";
+        String ttsIntro = "Masuk ke rumah di " + homeAddress + ". Bonus tidur elektronik " + sleepElectronicsBonus + " persen, bonus masak " + cookElectronicsBonus + " persen.";
         speak(ttsIntro);
 
         homeDialog.show();
@@ -1367,6 +1630,8 @@ public class MainActivity extends AppCompatActivity {
             toast("Pengaturan bisa dibuka setelah penumpang turun.");
             return;
         }
+
+        dismissDialogSafely(settingsDialog);
 
         final int[] tempVolume = {ttsVolumePercent};
         final int[] tempRate = {ttsRatePercent};
@@ -1446,7 +1711,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                speakWithSettings("Tes volume " + tempVolume[0] + " persen", tempVolume[0], tempRate[0]);
+                speakWithSettings("Tes volume " + tempVolume[0] + " persen", tempVolume[0], tempRate[0], TextToSpeech.QUEUE_FLUSH);
             }
         });
         container.addView(seekVol);
@@ -1471,17 +1736,18 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                speakWithSettings("Tes kecepatan bicara " + formatSpeedMultiplier(tempRate[0]), tempVolume[0], tempRate[0]);
+                speakWithSettings("Tes kecepatan bicara " + formatSpeedMultiplier(tempRate[0]), tempVolume[0], tempRate[0], TextToSpeech.QUEUE_FLUSH);
             }
         });
         container.addView(seekRate);
 
         scroll.addView(container);
 
-        new AlertDialog.Builder(this)
+        settingsDialog = new AlertDialog.Builder(this)
                 .setTitle("Pengaturan OS_Ojek Surabaya & Sidoarjo")
                 .setView(scroll)
                 .setPositiveButton("Simpan", (dialog, which) -> {
+                    settingsDialog = null;
                     String newName = etName.getText().toString().trim();
                     String newHome = etHome.getText().toString().trim();
                     String newSwalayan = etSwalayan.getText().toString().trim();
@@ -1499,12 +1765,18 @@ public class MainActivity extends AppCompatActivity {
                     if (ttsReady && tts != null) {
                         tts.setSpeechRate(ttsRatePercent / 100f);
                     }
+                    if (toneGen != null) {
+                        toneGen.release();
+                        toneGen = null;
+                    }
+                    initToneGenerator();
                     saveState();
                     refreshUI();
                     speak("Pengaturan disimpan.");
                 })
-                .setNegativeButton("Batal", null)
-                .show();
+                .setNegativeButton("Batal", (dialog, which) -> settingsDialog = null)
+                .create();
+        settingsDialog.show();
     }
 
     private String formatRateLabel(int ratePercent) {
@@ -1532,7 +1804,10 @@ public class MainActivity extends AppCompatActivity {
         String stats = "Driver: " + driverName + " | Lv." + level + " (" + completedTrips + " trip, next " + getNextLevelInfo() + ")\n"
                 + "Motor: " + motor.name + " (" + motor.cc + " cc, " + motor.maxSpeedKmh + " km/j)\n"
                 + "BBM: " + formatLiters(fuelLiters) + " / " + formatLiters(motor.tankLiters) + "\n"
-                + "Rumah: " + homeAddress + " (Tikar" + (hasKitchenGear() ? " + Dapur" : "") + (hasBathGear() ? " + Mandi" : "") + ")\n"
+                + "Rumah: " + homeAddress + " (Tikar"
+                + (hasKitchenGear() ? " + Dapur" : "")
+                + (hasBathGear() ? " + Mandi" : "")
+                + (getElectronicsCount() > 0 ? " + " + getElectronicsCount() + " Elektronik" : "") + ")\n"
                 + "Tabungan: " + formatRupiah(savingsBalance) + " | " + swalayanName + ": " + groceryCount + " | " + generalStoreName + ": " + generalStoreCount + "\n"
                 + "TTS: Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent) + "\n"
                 + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%";
@@ -1554,9 +1829,9 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean canCare = activeTrip == null;
-        btnEmergencyGig.setEnabled(canCare && stamina >= 10);
-        btnSwalayan.setEnabled(canCare && savingsBalance >= 4_000L);
-        btnTokoSerbaguna.setEnabled(canCare && savingsBalance >= 35_000L);
+        btnEmergencyGig.setEnabled(canCare);
+        btnSwalayan.setEnabled(canCare && savingsBalance >= 3_500L);
+        btnTokoSerbaguna.setEnabled(canCare && savingsBalance >= 25_000L);
         btnShowroom.setEnabled(canCare);
         btnSpbu.setEnabled(canCare && fuelLiters < motor.tankLiters - 0.05 && savingsBalance >= PRICE_PERTALITE_PER_LITER);
         btnGoHome.setEnabled(canCare);
@@ -1571,9 +1846,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String formatRupiah(long amount) {
-        NumberFormat nf = NumberFormat.getCurrencyInstance(localeId);
-        nf.setMaximumFractionDigits(0);
-        return nf.format(amount);
+        return rupiahFormat.format(amount);
     }
 
     private void toast(String msg) {
@@ -1586,14 +1859,21 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        sfxHandler.removeCallbacksAndMessages(null);
         cancelClockUpdates();
         cancelAutoTripSimulation();
         dismissDialogSafely(swalayanDialog);
         swalayanDialog = null;
         dismissDialogSafely(generalStoreDialog);
         generalStoreDialog = null;
+        dismissDialogSafely(showroomDialog);
+        showroomDialog = null;
+        dismissDialogSafely(spbuDialog);
+        spbuDialog = null;
         dismissDialogSafely(homeDialog);
         homeDialog = null;
+        dismissDialogSafely(settingsDialog);
+        settingsDialog = null;
         if (tts != null) {
             tts.stop();
             tts.shutdown();
