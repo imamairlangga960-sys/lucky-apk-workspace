@@ -62,6 +62,16 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_BASKET_CAP = "basket_capacity";
     private static final String KEY_FRIDGE_COUNT = "fridge_count";
 
+    private static final String CAT_SWALAYAN_DAPUR = "Kebutuhan Dapur";
+    private static final String CAT_SWALAYAN_MANDI = "Kebutuhan Mandi";
+    private static final String CAT_SWALAYAN_CAMILAN = "Camilan";
+    private static final String CAT_SWALAYAN_MINUM_ES = "Minuman dan Es Krim";
+    private static final String CAT_SWALAYAN_OBAT = "Obat-obatan Plus Stamina";
+
+    private static final String CAT_TOKO_TAS = "Tas & Keranjang (10-100)";
+    private static final String CAT_TOKO_RUMAH = "Peralatan Rumah Tangga";
+    private static final String CAT_TOKO_ELEKTRONIK = "Elektronik Rumah";
+
     private static final String STARTER_MOTOR_ID = "honda_grand";
     private static final int DEFAULT_CAPACITY = 10;
     private static final int MAX_CAPACITY = 100;
@@ -243,9 +253,6 @@ public class MainActivity extends AppCompatActivity {
     private AlertDialog basketDialog = null;
     private AlertDialog settingsDialog = null;
 
-    private String selectedSwalayanCategory = "Semua";
-    private String selectedStoreCategory = "Semua";
-
     private final List<Area> serviceAreas = new ArrayList<>();
     private final List<Motorcycle> showroomMotors = new ArrayList<>();
     private final List<GroceryItem> swalayanItems = new ArrayList<>();
@@ -374,109 +381,111 @@ public class MainActivity extends AppCompatActivity {
     private void initSwalayanItems() {
         swalayanItems.clear();
 
-        swalayanItems.add(new GroceryItem("gula", "Gula Pasir (1 kg)", "Pokok", 17_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("garam", "Garam Dapur", "Pokok", 5_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("minyak", "Minyak Goreng (1 L)", "Pokok", 18_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", "Pokok", 74_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", "Pokok", 15_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("telur", "Telur Ayam (1 kg)", "Pokok", 28_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", "Pokok", 10_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", "Pokok", 11_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("gula", "Gula Pasir (1 kg)", CAT_SWALAYAN_DAPUR, 17_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("garam", "Garam Dapur", CAT_SWALAYAN_DAPUR, 5_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("minyak", "Minyak Goreng (1 L)", CAT_SWALAYAN_DAPUR, 18_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", CAT_SWALAYAN_DAPUR, 74_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", CAT_SWALAYAN_DAPUR, 15_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("telur", "Telur Ayam (1 kg)", CAT_SWALAYAN_DAPUR, 28_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", CAT_SWALAYAN_DAPUR, 10_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", CAT_SWALAYAN_DAPUR, 11_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", CAT_SWALAYAN_DAPUR, 3_500L, 4, 15, 0));
+        swalayanItems.add(new GroceryItem("mie_kuah", "Mie Berkuah Instan", CAT_SWALAYAN_DAPUR, 3_500L, 4, 15, 5));
+        swalayanItems.add(new GroceryItem("nugget", "Nugget Ayam (250g)", CAT_SWALAYAN_DAPUR, 27_000L, 6, 25, 0));
+        swalayanItems.add(new GroceryItem("roti_tawar", "Roti Tawar Kupas", CAT_SWALAYAN_DAPUR, 16_000L, 5, 22, 0));
+        swalayanItems.add(new GroceryItem("roti_cokelat", "Roti Sobek Cokelat", CAT_SWALAYAN_DAPUR, 13_500L, 5, 18, 0));
+        swalayanItems.add(new GroceryItem("roti_keju", "Roti Isi Keju", CAT_SWALAYAN_DAPUR, 6_500L, 3, 12, 0));
+        swalayanItems.add(new GroceryItem("roti_sosis", "Roti Sosis", CAT_SWALAYAN_DAPUR, 7_500L, 4, 14, 0));
+        swalayanItems.add(new GroceryItem("roti_sisir", "Roti Sisir Mentega", CAT_SWALAYAN_DAPUR, 12_000L, 4, 16, 0));
+        swalayanItems.add(new GroceryItem("donut", "Donat Gula / Cokelat", CAT_SWALAYAN_DAPUR, 6_000L, 3, 10, 0));
 
-        swalayanItems.add(new GroceryItem("sabun_mandi", "Sabun Mandi Cair", "Perawatan", 18_000L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("sampo", "Sampo Botol Kecil", "Perawatan", 19_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("sikat_gigi", "Sikat Gigi", "Perawatan", 8_500L, 0, 0, 0));
-        swalayanItems.add(new GroceryItem("pasta_gigi", "Pasta Gigi", "Perawatan", 12_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sabun_mandi", "Sabun Mandi Cair", CAT_SWALAYAN_MANDI, 18_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sampo", "Sampo Botol Kecil", CAT_SWALAYAN_MANDI, 19_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("sikat_gigi", "Sikat Gigi", CAT_SWALAYAN_MANDI, 8_500L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("pasta_gigi", "Pasta Gigi", CAT_SWALAYAN_MANDI, 12_500L, 0, 0, 0));
 
-        swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", "Instan", 3_500L, 4, 15, 0));
-        swalayanItems.add(new GroceryItem("mie_kuah", "Mie Berkuah Instan", "Instan", 3_500L, 4, 15, 5));
-        swalayanItems.add(new GroceryItem("nugget", "Nugget Ayam (250g)", "Instan", 27_000L, 6, 25, 0));
+        swalayanItems.add(new GroceryItem("keripik_kentang", "Keripik Kentang", CAT_SWALAYAN_CAMILAN, 12_500L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("keripik_singkong", "Keripik Singkong Pedas", CAT_SWALAYAN_CAMILAN, 10_000L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("kacang_kulit", "Kacang Kulit Panggang", CAT_SWALAYAN_CAMILAN, 11_000L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("wafer_cokelat", "Wafer Cokelat", CAT_SWALAYAN_CAMILAN, 9_500L, 3, 9, 0));
+        swalayanItems.add(new GroceryItem("biskuit_krim", "Biskuit Krim", CAT_SWALAYAN_CAMILAN, 10_500L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("cokelat_batang", "Cokelat Batang", CAT_SWALAYAN_CAMILAN, 14_000L, 6, 8, 0));
+        swalayanItems.add(new GroceryItem("popcorn", "Popcorn Karamel", CAT_SWALAYAN_CAMILAN, 13_000L, 3, 10, 0));
 
-        swalayanItems.add(new GroceryItem("roti_tawar", "Roti Tawar Kupas", "Roti", 16_000L, 5, 22, 0));
-        swalayanItems.add(new GroceryItem("roti_cokelat", "Roti Sobek Cokelat", "Roti", 13_500L, 5, 18, 0));
-        swalayanItems.add(new GroceryItem("roti_keju", "Roti Isi Keju", "Roti", 6_500L, 3, 12, 0));
-        swalayanItems.add(new GroceryItem("roti_sosis", "Roti Sosis", "Roti", 7_500L, 4, 14, 0));
-        swalayanItems.add(new GroceryItem("roti_sisir", "Roti Sisir Mentega", "Roti", 12_000L, 4, 16, 0));
-        swalayanItems.add(new GroceryItem("donut", "Donat Gula / Cokelat", "Roti", 6_000L, 3, 10, 0));
+        swalayanItems.add(new GroceryItem("air_mineral", "Air Mineral (600 ml)", CAT_SWALAYAN_MINUM_ES, 3_500L, 2, 0, 22));
+        swalayanItems.add(new GroceryItem("teh_botol", "Teh Botol / Melati", CAT_SWALAYAN_MINUM_ES, 5_500L, 3, 0, 20));
+        swalayanItems.add(new GroceryItem("kopi_kaleng", "Kopi Siap Minum", CAT_SWALAYAN_MINUM_ES, 8_500L, 8, 0, 15));
+        swalayanItems.add(new GroceryItem("isotonik", "Minuman Isotonik", CAT_SWALAYAN_MINUM_ES, 7_500L, 10, 0, 24));
+        swalayanItems.add(new GroceryItem("coca_cola", "Coca-Cola", CAT_SWALAYAN_MINUM_ES, 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("sprite", "Sprite", CAT_SWALAYAN_MINUM_ES, 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("fanta", "Fanta", CAT_SWALAYAN_MINUM_ES, 7_000L, 2, 0, 18));
+        swalayanItems.add(new GroceryItem("susu_kecil", "Susu UHT Kecil (250 ml)", CAT_SWALAYAN_MINUM_ES, 6_500L, 4, 5, 14));
+        swalayanItems.add(new GroceryItem("susu_besar", "Susu UHT Besar (1 L)", CAT_SWALAYAN_MINUM_ES, 19_500L, 8, 12, 26));
+        swalayanItems.add(new GroceryItem("jus_jeruk", "Jus Jeruk Kemasan", CAT_SWALAYAN_MINUM_ES, 8_000L, 4, 2, 18));
+        swalayanItems.add(new GroceryItem("yogurt", "Minuman Yogurt", CAT_SWALAYAN_MINUM_ES, 9_500L, 5, 6, 14));
+        swalayanItems.add(new GroceryItem("eskrim_stik_cokelat", "Es Krim Stik Cokelat", CAT_SWALAYAN_MINUM_ES, 6_500L, 5, 4, 10));
+        swalayanItems.add(new GroceryItem("eskrim_cone", "Es Krim Cone Vanila", CAT_SWALAYAN_MINUM_ES, 8_500L, 6, 6, 10));
+        swalayanItems.add(new GroceryItem("eskrim_cup", "Es Krim Cup Stroberi", CAT_SWALAYAN_MINUM_ES, 7_000L, 5, 5, 10));
+        swalayanItems.add(new GroceryItem("eskrim_sandwich", "Es Krim Sandwich", CAT_SWALAYAN_MINUM_ES, 10_000L, 7, 8, 8));
+        swalayanItems.add(new GroceryItem("eskrim_almond", "Es Krim Cokelat Almond", CAT_SWALAYAN_MINUM_ES, 15_000L, 10, 8, 10));
+        swalayanItems.add(new GroceryItem("eskrim_pint", "Es Krim Keluarga (350 ml)", CAT_SWALAYAN_MINUM_ES, 28_000L, 14, 14, 14));
 
-        swalayanItems.add(new GroceryItem("keripik_kentang", "Keripik Kentang", "Snack", 12_500L, 3, 10, 0));
-        swalayanItems.add(new GroceryItem("keripik_singkong", "Keripik Singkong Pedas", "Snack", 10_000L, 3, 10, 0));
-        swalayanItems.add(new GroceryItem("kacang_kulit", "Kacang Kulit Panggang", "Snack", 11_000L, 3, 10, 0));
-        swalayanItems.add(new GroceryItem("wafer_cokelat", "Wafer Cokelat", "Snack", 9_500L, 3, 9, 0));
-        swalayanItems.add(new GroceryItem("biskuit_krim", "Biskuit Krim", "Snack", 10_500L, 3, 10, 0));
-        swalayanItems.add(new GroceryItem("cokelat_batang", "Cokelat Batang", "Snack", 14_000L, 6, 8, 0));
-        swalayanItems.add(new GroceryItem("popcorn", "Popcorn Karamel", "Snack", 13_000L, 3, 10, 0));
-
-        swalayanItems.add(new GroceryItem("air_mineral", "Air Mineral (600 ml)", "Minuman", 3_500L, 2, 0, 22));
-        swalayanItems.add(new GroceryItem("teh_botol", "Teh Botol / Melati", "Minuman", 5_500L, 3, 0, 20));
-        swalayanItems.add(new GroceryItem("kopi_kaleng", "Kopi Siap Minum", "Minuman", 8_500L, 8, 0, 15));
-        swalayanItems.add(new GroceryItem("isotonik", "Minuman Isotonik", "Minuman", 7_500L, 10, 0, 24));
-        swalayanItems.add(new GroceryItem("coca_cola", "Coca-Cola", "Minuman", 7_000L, 2, 0, 18));
-        swalayanItems.add(new GroceryItem("sprite", "Sprite", "Minuman", 7_000L, 2, 0, 18));
-        swalayanItems.add(new GroceryItem("fanta", "Fanta", "Minuman", 7_000L, 2, 0, 18));
-        swalayanItems.add(new GroceryItem("susu_kecil", "Susu UHT Kecil (250 ml)", "Minuman", 6_500L, 4, 5, 14));
-        swalayanItems.add(new GroceryItem("susu_besar", "Susu UHT Besar (1 L)", "Minuman", 19_500L, 8, 12, 26));
-        swalayanItems.add(new GroceryItem("jus_jeruk", "Jus Jeruk Kemasan", "Minuman", 8_000L, 4, 2, 18));
-        swalayanItems.add(new GroceryItem("yogurt", "Minuman Yogurt", "Minuman", 9_500L, 5, 6, 14));
-
-        swalayanItems.add(new GroceryItem("eskrim_stik_cokelat", "Es Krim Stik Cokelat", "Es Krim", 6_500L, 5, 4, 10));
-        swalayanItems.add(new GroceryItem("eskrim_cone", "Es Krim Cone Vanila", "Es Krim", 8_500L, 6, 6, 10));
-        swalayanItems.add(new GroceryItem("eskrim_cup", "Es Krim Cup Stroberi", "Es Krim", 7_000L, 5, 5, 10));
-        swalayanItems.add(new GroceryItem("eskrim_sandwich", "Es Krim Sandwich", "Es Krim", 10_000L, 7, 8, 8));
-        swalayanItems.add(new GroceryItem("eskrim_almond", "Es Krim Cokelat Almond", "Es Krim", 15_000L, 10, 8, 10));
-        swalayanItems.add(new GroceryItem("eskrim_pint", "Es Krim Keluarga (350 ml)", "Es Krim", 28_000L, 14, 14, 14));
-
-        swalayanItems.add(new GroceryItem("obat_pegal", "Obat Pereda Pegal", "Obat", 12_000L, 18, 0, 0));
-        swalayanItems.add(new GroceryItem("obat_pusing", "Obat Sakit Kepala", "Obat", 6_000L, 12, 0, 0));
-        swalayanItems.add(new GroceryItem("obat_flu", "Obat Flu & Batuk", "Obat", 10_500L, 15, 0, 0));
-        swalayanItems.add(new GroceryItem("obat_maag", "Obat Maag", "Obat", 9_500L, 14, 5, 0));
-        swalayanItems.add(new GroceryItem("minyak_kayu_putih", "Minyak Kayu Putih", "Obat", 16_000L, 16, 0, 0));
-        swalayanItems.add(new GroceryItem("plester_luka", "Plester Luka (Isi 10)", "Obat", 8_000L, 8, 0, 0));
-        swalayanItems.add(new GroceryItem("suplemen_stamina", "Suplemen Stamina", "Suplemen", 20_000L, 35, 0, 5));
-        swalayanItems.add(new GroceryItem("vitamin_c", "Vitamin C", "Suplemen", 14_000L, 22, 0, 5));
+        swalayanItems.add(new GroceryItem("obat_pegal", "Obat Pereda Pegal", CAT_SWALAYAN_OBAT, 12_000L, 18, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_pusing", "Obat Sakit Kepala", CAT_SWALAYAN_OBAT, 6_000L, 12, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_flu", "Obat Flu & Batuk", CAT_SWALAYAN_OBAT, 10_500L, 15, 0, 0));
+        swalayanItems.add(new GroceryItem("obat_maag", "Obat Maag", CAT_SWALAYAN_OBAT, 9_500L, 14, 5, 0));
+        swalayanItems.add(new GroceryItem("minyak_kayu_putih", "Minyak Kayu Putih", CAT_SWALAYAN_OBAT, 16_000L, 16, 0, 0));
+        swalayanItems.add(new GroceryItem("plester_luka", "Plester Luka (Isi 10)", CAT_SWALAYAN_OBAT, 8_000L, 8, 0, 0));
+        swalayanItems.add(new GroceryItem("suplemen_stamina", "Suplemen Stamina", CAT_SWALAYAN_OBAT, 20_000L, 35, 0, 5));
+        swalayanItems.add(new GroceryItem("vitamin_c", "Vitamin C", CAT_SWALAYAN_OBAT, 14_000L, 22, 0, 5));
     }
 
     private void initGeneralStoreItems() {
         generalStoreItems.clear();
 
-        generalStoreItems.add(new StoreItem("ransel_20", "Tas Ransel Kapasitas 20", "Tas & Keranjang", 45_000L, 1, 1, 0, 0, 20, 0));
-        generalStoreItems.add(new StoreItem("ransel_30", "Tas Ransel Kapasitas 30", "Tas & Keranjang", 85_000L, 1, 1, 0, 0, 30, 0));
-        generalStoreItems.add(new StoreItem("ransel_40", "Tas Ransel Kapasitas 40", "Tas & Keranjang", 130_000L, 1, 1, 0, 0, 40, 0));
-        generalStoreItems.add(new StoreItem("ransel_50", "Tas Ransel Kapasitas 50", "Tas & Keranjang", 185_000L, 1, 2, 0, 0, 50, 0));
-        generalStoreItems.add(new StoreItem("ransel_60", "Tas Ransel Kapasitas 60", "Tas & Keranjang", 245_000L, 2, 2, 0, 0, 60, 0));
-        generalStoreItems.add(new StoreItem("ransel_70", "Tas Ransel Kapasitas 70", "Tas & Keranjang", 315_000L, 2, 2, 0, 0, 70, 0));
-        generalStoreItems.add(new StoreItem("ransel_80", "Tas Ransel Kapasitas 80", "Tas & Keranjang", 395_000L, 2, 2, 0, 0, 80, 0));
-        generalStoreItems.add(new StoreItem("ransel_90", "Tas Ransel Kapasitas 90", "Tas & Keranjang", 485_000L, 2, 3, 0, 0, 90, 0));
-        generalStoreItems.add(new StoreItem("ransel_100", "Tas Ransel Kapasitas 100", "Tas & Keranjang", 590_000L, 3, 3, 0, 0, 100, 0));
+        generalStoreItems.add(new StoreItem("ransel_20", "Tas Ransel Kapasitas 20", CAT_TOKO_TAS, 45_000L, 1, 1, 0, 0, 20, 0));
+        generalStoreItems.add(new StoreItem("ransel_30", "Tas Ransel Kapasitas 30", CAT_TOKO_TAS, 85_000L, 1, 1, 0, 0, 30, 0));
+        generalStoreItems.add(new StoreItem("ransel_40", "Tas Ransel Kapasitas 40", CAT_TOKO_TAS, 130_000L, 1, 1, 0, 0, 40, 0));
+        generalStoreItems.add(new StoreItem("ransel_50", "Tas Ransel Kapasitas 50", CAT_TOKO_TAS, 185_000L, 1, 2, 0, 0, 50, 0));
+        generalStoreItems.add(new StoreItem("ransel_60", "Tas Ransel Kapasitas 60", CAT_TOKO_TAS, 245_000L, 2, 2, 0, 0, 60, 0));
+        generalStoreItems.add(new StoreItem("ransel_70", "Tas Ransel Kapasitas 70", CAT_TOKO_TAS, 315_000L, 2, 2, 0, 0, 70, 0));
+        generalStoreItems.add(new StoreItem("ransel_80", "Tas Ransel Kapasitas 80", CAT_TOKO_TAS, 395_000L, 2, 2, 0, 0, 80, 0));
+        generalStoreItems.add(new StoreItem("ransel_90", "Tas Ransel Kapasitas 90", CAT_TOKO_TAS, 485_000L, 2, 3, 0, 0, 90, 0));
+        generalStoreItems.add(new StoreItem("ransel_100", "Tas Ransel Kapasitas 100", CAT_TOKO_TAS, 590_000L, 3, 3, 0, 0, 100, 0));
 
-        generalStoreItems.add(new StoreItem("keranjang_20", "Keranjang Rumah Kapasitas 20", "Tas & Keranjang", 35_000L, 0, 1, 0, 0, 0, 20));
-        generalStoreItems.add(new StoreItem("keranjang_30", "Keranjang Rumah Kapasitas 30", "Tas & Keranjang", 70_000L, 0, 1, 0, 0, 0, 30));
-        generalStoreItems.add(new StoreItem("keranjang_40", "Keranjang Rumah Kapasitas 40", "Tas & Keranjang", 110_000L, 0, 1, 0, 0, 0, 40));
-        generalStoreItems.add(new StoreItem("keranjang_50", "Keranjang Rumah Kapasitas 50", "Tas & Keranjang", 155_000L, 0, 2, 0, 0, 0, 50));
-        generalStoreItems.add(new StoreItem("keranjang_60", "Keranjang Rumah Kapasitas 60", "Tas & Keranjang", 210_000L, 0, 2, 0, 0, 0, 60));
-        generalStoreItems.add(new StoreItem("keranjang_70", "Keranjang Rumah Kapasitas 70", "Tas & Keranjang", 275_000L, 0, 2, 0, 0, 0, 70));
-        generalStoreItems.add(new StoreItem("keranjang_80", "Keranjang Rumah Kapasitas 80", "Tas & Keranjang", 345_000L, 0, 2, 0, 0, 0, 80));
-        generalStoreItems.add(new StoreItem("keranjang_90", "Keranjang Rumah Kapasitas 90", "Tas & Keranjang", 425_000L, 0, 3, 0, 0, 0, 90));
-        generalStoreItems.add(new StoreItem("keranjang_100", "Keranjang Rumah Kapasitas 100", "Tas & Keranjang", 520_000L, 0, 3, 0, 0, 0, 100));
+        generalStoreItems.add(new StoreItem("keranjang_20", "Keranjang Rumah Kapasitas 20", CAT_TOKO_TAS, 35_000L, 0, 1, 0, 0, 0, 20));
+        generalStoreItems.add(new StoreItem("keranjang_30", "Keranjang Rumah Kapasitas 30", CAT_TOKO_TAS, 70_000L, 0, 1, 0, 0, 0, 30));
+        generalStoreItems.add(new StoreItem("keranjang_40", "Keranjang Rumah Kapasitas 40", CAT_TOKO_TAS, 110_000L, 0, 1, 0, 0, 0, 40));
+        generalStoreItems.add(new StoreItem("keranjang_50", "Keranjang Rumah Kapasitas 50", CAT_TOKO_TAS, 155_000L, 0, 2, 0, 0, 0, 50));
+        generalStoreItems.add(new StoreItem("keranjang_60", "Keranjang Rumah Kapasitas 60", CAT_TOKO_TAS, 210_000L, 0, 2, 0, 0, 0, 60));
+        generalStoreItems.add(new StoreItem("keranjang_70", "Keranjang Rumah Kapasitas 70", CAT_TOKO_TAS, 275_000L, 0, 2, 0, 0, 0, 70));
+        generalStoreItems.add(new StoreItem("keranjang_80", "Keranjang Rumah Kapasitas 80", CAT_TOKO_TAS, 345_000L, 0, 2, 0, 0, 0, 80));
+        generalStoreItems.add(new StoreItem("keranjang_90", "Keranjang Rumah Kapasitas 90", CAT_TOKO_TAS, 425_000L, 0, 3, 0, 0, 0, 90));
+        generalStoreItems.add(new StoreItem("keranjang_100", "Keranjang Rumah Kapasitas 100", CAT_TOKO_TAS, 520_000L, 0, 3, 0, 0, 0, 100));
 
-        generalStoreItems.add(new StoreItem("spatula", "Spatula Silikon / Kayu", "Rumah Tangga", 25_000L, 1, 2, 0, 2));
-        generalStoreItems.add(new StoreItem("sapu_pel", "Sapu & Pel Lantai Set", "Rumah Tangga", 65_000L, 2, 3, 2, 0));
-        generalStoreItems.add(new StoreItem("peralatan_makan_minum", "Peralatan Makan & Minum (12 pcs)", "Rumah Tangga", 85_000L, 2, 4, 0, 3));
-        generalStoreItems.add(new StoreItem("wajan", "Wajan Anti Lengket 28cm", "Rumah Tangga", 115_000L, 3, 4, 0, 5));
-        generalStoreItems.add(new StoreItem("panci_set", "Panci Kukus & Rebus Set", "Rumah Tangga", 175_000L, 3, 5, 0, 6));
-        generalStoreItems.add(new StoreItem("kompor", "Kompor Gas 2 Tungku", "Rumah Tangga", 345_000L, 4, 6, 0, 10));
-        generalStoreItems.add(new StoreItem("lemari", "Lemari Pakaian 2 Pintu", "Rumah Tangga", 980_000L, 4, 9, 4, 0));
-        generalStoreItems.add(new StoreItem("kasur_bantal_guling", "Kasur Busa, Bantal & Guling", "Rumah Tangga", 1_250_000L, 10, 12, 12, 0));
+        generalStoreItems.add(new StoreItem("spatula", "Spatula Silikon / Kayu", CAT_TOKO_RUMAH, 25_000L, 1, 2, 0, 2));
+        generalStoreItems.add(new StoreItem("sapu_pel", "Sapu & Pel Lantai Set", CAT_TOKO_RUMAH, 65_000L, 2, 3, 2, 0));
+        generalStoreItems.add(new StoreItem("peralatan_makan_minum", "Peralatan Makan & Minum (12 pcs)", CAT_TOKO_RUMAH, 85_000L, 2, 4, 0, 3));
+        generalStoreItems.add(new StoreItem("wajan", "Wajan Anti Lengket 28cm", CAT_TOKO_RUMAH, 115_000L, 3, 4, 0, 5));
+        generalStoreItems.add(new StoreItem("panci_set", "Panci Kukus & Rebus Set", CAT_TOKO_RUMAH, 175_000L, 3, 5, 0, 6));
+        generalStoreItems.add(new StoreItem("kompor", "Kompor Gas 2 Tungku", CAT_TOKO_RUMAH, 345_000L, 4, 6, 0, 10));
+        generalStoreItems.add(new StoreItem("lemari", "Lemari Pakaian 2 Pintu", CAT_TOKO_RUMAH, 980_000L, 4, 9, 4, 0));
+        generalStoreItems.add(new StoreItem("kasur_bantal_guling", "Kasur Busa, Bantal & Guling", CAT_TOKO_RUMAH, 1_250_000L, 10, 12, 12, 0));
 
-        generalStoreItems.add(new StoreItem("lampu_led", "Lampu LED Hemat Energi", "Elektronik", 38_000L, 1, 2, 2, 1));
-        generalStoreItems.add(new StoreItem("teko_listrik", "Teko Listrik (Kettle)", "Elektronik", 145_000L, 2, 3, 0, 4));
-        generalStoreItems.add(new StoreItem("kipas_angin", "Kipas Angin Berdiri", "Elektronik", 245_000L, 5, 6, 6, 0));
-        generalStoreItems.add(new StoreItem("rice_cooker", "Rice Cooker / Magic Com", "Elektronik", 310_000L, 4, 7, 0, 9));
-        generalStoreItems.add(new StoreItem("dispenser", "Dispenser Air Galon", "Elektronik", 420_000L, 4, 6, 4, 3));
-        generalStoreItems.add(new StoreItem("microwave", "Microwave Oven", "Elektronik", 950_000L, 5, 8, 0, 12));
-        generalStoreItems.add(new StoreItem("televisi", "Smart TV 32 Inch", "Elektronik", 1_750_000L, 6, 13, 6, 0));
-        generalStoreItems.add(new StoreItem("kulkas", "Kulkas 2 Pintu", "Elektronik", 2_350_000L, 7, 14, 3, 10));
-        generalStoreItems.add(new StoreItem("ac_rumah", "AC Split 0.5 PK", "Elektronik", 2_650_000L, 9, 14, 14, 0));
+        generalStoreItems.add(new StoreItem("lampu_led", "Lampu LED Hemat Energi", CAT_TOKO_ELEKTRONIK, 38_000L, 1, 2, 2, 1));
+        generalStoreItems.add(new StoreItem("setrika_listrik", "Setrika Listrik", CAT_TOKO_ELEKTRONIK, 125_000L, 1, 3, 1, 0));
+        generalStoreItems.add(new StoreItem("teko_listrik", "Teko Listrik (Kettle)", CAT_TOKO_ELEKTRONIK, 145_000L, 2, 3, 0, 4));
+        generalStoreItems.add(new StoreItem("blender", "Blender Serbaguna", CAT_TOKO_ELEKTRONIK, 215_000L, 2, 4, 0, 5));
+        generalStoreItems.add(new StoreItem("kipas_angin", "Kipas Angin Berdiri", CAT_TOKO_ELEKTRONIK, 245_000L, 5, 6, 6, 0));
+        generalStoreItems.add(new StoreItem("rice_cooker", "Rice Cooker / Magic Com", CAT_TOKO_ELEKTRONIK, 310_000L, 4, 7, 0, 9));
+        generalStoreItems.add(new StoreItem("dispenser", "Dispenser Air Galon", CAT_TOKO_ELEKTRONIK, 420_000L, 4, 6, 4, 3));
+        generalStoreItems.add(new StoreItem("air_purifier", "Air Purifier Ruangan", CAT_TOKO_ELEKTRONIK, 780_000L, 4, 7, 6, 0));
+        generalStoreItems.add(new StoreItem("vacuum_cleaner", "Vacuum Cleaner Rumah", CAT_TOKO_ELEKTRONIK, 850_000L, 4, 7, 3, 0));
+        generalStoreItems.add(new StoreItem("microwave", "Microwave Oven", CAT_TOKO_ELEKTRONIK, 950_000L, 5, 8, 0, 12));
+        generalStoreItems.add(new StoreItem("mesin_cuci", "Mesin Cuci 1 Tabung", CAT_TOKO_ELEKTRONIK, 1_550_000L, 6, 10, 4, 0));
+        generalStoreItems.add(new StoreItem("televisi", "Smart TV 32 Inch", CAT_TOKO_ELEKTRONIK, 1_750_000L, 6, 13, 6, 0));
+        generalStoreItems.add(new StoreItem("kulkas", "Kulkas 2 Pintu", CAT_TOKO_ELEKTRONIK, 2_350_000L, 7, 14, 3, 10));
+        generalStoreItems.add(new StoreItem("ac_rumah", "AC Split 0.5 PK", CAT_TOKO_ELEKTRONIK, 2_650_000L, 9, 14, 14, 0));
     }
 
     private void initShowroomMotors() {
@@ -862,12 +871,12 @@ public class MainActivity extends AppCompatActivity {
         btnBasket.setOnClickListener(v -> openBasketDialog());
         root.addView(btnBasket);
 
-        btnSwalayan = createActionButton(swalayanName + " (Belanja)", "#00695C");
-        btnSwalayan.setOnClickListener(v -> openSwalayanDialog());
+        btnSwalayan = createActionButton(swalayanName + " (Pilih Kategori)", "#00695C");
+        btnSwalayan.setOnClickListener(v -> openSwalayanCategoryDialog());
         root.addView(btnSwalayan);
 
-        btnTokoSerbaguna = createActionButton(generalStoreName + " (Belanja)", "#5D4037");
-        btnTokoSerbaguna.setOnClickListener(v -> openGeneralStoreDialog());
+        btnTokoSerbaguna = createActionButton(generalStoreName + " (Pilih Kategori)", "#5D4037");
+        btnTokoSerbaguna.setOnClickListener(v -> openGeneralStoreCategoryDialog());
         root.addView(btnTokoSerbaguna);
 
         btnShowroom = createActionButton(showroomName + " (Beli & Jual)", "#0277BD");
@@ -969,7 +978,8 @@ public class MainActivity extends AppCompatActivity {
                 || getStoreQty("panci_set") > 0
                 || getStoreQty("kompor") > 0
                 || getStoreQty("rice_cooker") > 0
-                || getStoreQty("microwave") > 0;
+                || getStoreQty("microwave") > 0
+                || getStoreQty("blender") > 0;
     }
 
     private boolean hasBathGear() {
@@ -982,7 +992,7 @@ public class MainActivity extends AppCompatActivity {
     private int getElectronicsCount() {
         int count = 0;
         for (StoreItem item : generalStoreItems) {
-            if ("Elektronik".equals(item.category)) {
+            if (CAT_TOKO_ELEKTRONIK.equals(item.category)) {
                 count += getStoreQty(item.id);
             }
         }
@@ -1011,20 +1021,54 @@ public class MainActivity extends AppCompatActivity {
 
     private List<String> getSwalayanCategories() {
         Set<String> set = new LinkedHashSet<>();
-        set.add("Semua");
-        for (GroceryItem item : swalayanItems) {
-            set.add(item.category);
-        }
+        set.add(CAT_SWALAYAN_DAPUR);
+        set.add(CAT_SWALAYAN_MANDI);
+        set.add(CAT_SWALAYAN_CAMILAN);
+        set.add(CAT_SWALAYAN_MINUM_ES);
+        set.add(CAT_SWALAYAN_OBAT);
         return new ArrayList<>(set);
     }
 
     private List<String> getStoreCategories() {
         Set<String> set = new LinkedHashSet<>();
-        set.add("Semua");
-        for (StoreItem item : generalStoreItems) {
-            set.add(item.category);
-        }
+        set.add(CAT_TOKO_TAS);
+        set.add(CAT_TOKO_RUMAH);
+        set.add(CAT_TOKO_ELEKTRONIK);
         return new ArrayList<>(set);
+    }
+
+    private interface CategoryPickListener {
+        void onCategoryPicked(String category);
+    }
+
+    private AlertDialog showCategoryMenuDialog(AlertDialog existing,
+                                               String title,
+                                               List<String> categories,
+                                               boolean isSwalayan,
+                                               CategoryPickListener listener) {
+        dismissDialogSafely(existing);
+        String[] labels = new String[categories.size()];
+        for (int i = 0; i < categories.size(); i++) {
+            String cat = categories.get(i);
+            int count = 0;
+            if (isSwalayan) {
+                for (GroceryItem g : swalayanItems) {
+                    if (cat.equals(g.category)) count++;
+                }
+            } else {
+                for (StoreItem s : generalStoreItems) {
+                    if (cat.equals(s.category)) count++;
+                }
+            }
+            labels[i] = cat + " (" + count + " barang)";
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(labels, (d, which) -> listener.onCategoryPicked(categories.get(which)))
+                .setNegativeButton("Tutup", null)
+                .create();
+        dialog.show();
+        return dialog;
     }
 
     private void moveToFridge(List<String> sourceList, int index, GroceryItem item, Runnable reopenDialog) {
@@ -1183,35 +1227,38 @@ public class MainActivity extends AppCompatActivity {
         notifyUser("Selesai kerja serabutan. Dapat " + formatRupiah(EMERGENCY_GIG_PAY) + ". Tabungan " + formatRupiah(savingsBalance) + ".", ToneGenerator.TONE_PROP_BEEP);
     }
 
-    private void openSwalayanDialog() {
+    private void openSwalayanCategoryDialog() {
         if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
+        swalayanDialog = showCategoryMenuDialog(
+                swalayanDialog,
+                swalayanName + " — Pilih Kebutuhan",
+                getSwalayanCategories(),
+                true,
+                this::openSwalayanItemsDialog
+        );
+    }
 
+    private void openSwalayanItemsDialog(String category) {
+        if (!canShowDialog()) return;
         dismissDialogSafely(swalayanDialog);
-
-        List<String> categories = getSwalayanCategories();
-        int currentCatIdx = Math.max(0, categories.indexOf(selectedSwalayanCategory));
 
         List<GroceryItem> filtered = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (GroceryItem item : swalayanItems) {
-            if (!"Semua".equals(selectedSwalayanCategory) && !item.category.equals(selectedSwalayanCategory)) {
-                continue;
-            }
+            if (!category.equals(item.category)) continue;
             filtered.add(item);
             int qty = getInvQty(item.id);
             String effect = item.staminaDelta > 0 ? " | Sta +" + item.staminaDelta + "%" : "";
-            labels.add("[" + item.category + "] " + item.name + " - " + formatRupiah(item.price)
-                    + " (Stok: " + qty + effect + ")");
+            labels.add(item.name + " - " + formatRupiah(item.price) + " (Stok: " + qty + effect + ")");
         }
 
         swalayanDialog = new AlertDialog.Builder(this)
-                .setTitle(swalayanName + " [" + selectedSwalayanCategory + "] | Tas "
-                        + backpackItems.size() + "/" + backpackCapacity + " | Krj "
-                        + basketItems.size() + "/" + basketCapacity)
+                .setTitle(category + " | Tas " + backpackItems.size() + "/" + backpackCapacity
+                        + " | Krj " + basketItems.size() + "/" + basketCapacity)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     GroceryItem chosen = filtered.get(which);
                     if (savingsBalance < chosen.price) {
@@ -1219,7 +1266,7 @@ public class MainActivity extends AppCompatActivity {
                         String failMsg = "Pembayaran gagal. Saldo tidak cukup untuk " + chosen.name + ".";
                         toast(failMsg);
                         speakQueued(failMsg);
-                        openSwalayanDialog();
+                        openSwalayanItemsDialog(category);
                         return;
                     }
 
@@ -1239,7 +1286,7 @@ public class MainActivity extends AppCompatActivity {
                                 refreshUI();
                                 announcePayment("Membeli 1 " + chosen.name + " masuk ke tas ransel ("
                                         + backpackItems.size() + "/" + backpackCapacity + ").", true, false);
-                                openSwalayanDialog();
+                                openSwalayanItemsDialog(category);
                             });
                         }
                         if (canPutInBasket) {
@@ -1252,32 +1299,19 @@ public class MainActivity extends AppCompatActivity {
                                 refreshUI();
                                 announcePayment("Membeli 1 " + chosen.name + " masuk ke keranjang rumah ("
                                         + basketItems.size() + "/" + basketCapacity + ").", true, false);
-                                openSwalayanDialog();
+                                openSwalayanItemsDialog(category);
                             });
                         }
-                        choice.setNegativeButton("Batal", (d, w) -> openSwalayanDialog());
+                        choice.setNegativeButton("Batal", (d, w) -> openSwalayanItemsDialog(category));
                         choice.show();
                     } else {
                         buyGroceryToInventory(chosen);
-                        openSwalayanDialog();
+                        openSwalayanItemsDialog(category);
                     }
                 })
-                .setNeutralButton("Filter (" + categories.get(currentCatIdx) + ")", (dialog, which) -> {
-                    swalayanDialog = null;
-                    openCategoryFilterDialog(
-                            "Filter Kategori " + swalayanName,
-                            categories,
-                            currentCatIdx,
-                            chosenCat -> {
-                                selectedSwalayanCategory = chosenCat;
-                                openSwalayanDialog();
-                            },
-                            this::openSwalayanDialog
-                    );
-                })
+                .setNeutralButton("Kembali ke Kategori", (dialog, which) -> openSwalayanCategoryDialog())
                 .setNegativeButton("Tutup", (dialog, which) -> swalayanDialog = null)
                 .create();
-
         swalayanDialog.show();
     }
 
@@ -1313,24 +1347,29 @@ public class MainActivity extends AppCompatActivity {
         return "";
     }
 
-    private void openGeneralStoreDialog() {
+    private void openGeneralStoreCategoryDialog() {
         if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
+        generalStoreDialog = showCategoryMenuDialog(
+                generalStoreDialog,
+                generalStoreName + " — Pilih Kebutuhan",
+                getStoreCategories(),
+                false,
+                this::openGeneralStoreItemsDialog
+        );
+    }
 
+    private void openGeneralStoreItemsDialog(String category) {
+        if (!canShowDialog()) return;
         dismissDialogSafely(generalStoreDialog);
-
-        List<String> categories = getStoreCategories();
-        int currentCatIdx = Math.max(0, categories.indexOf(selectedStoreCategory));
 
         List<StoreItem> filtered = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (StoreItem item : generalStoreItems) {
-            if (!"Semua".equals(selectedStoreCategory) && !item.category.equals(selectedStoreCategory)) {
-                continue;
-            }
+            if (!category.equals(item.category)) continue;
             filtered.add(item);
             int qty = getStoreQty(item.id);
             StringBuilder bonus = new StringBuilder();
@@ -1342,23 +1381,22 @@ public class MainActivity extends AppCompatActivity {
                 if (item.sleepBonus > 0) bonus.append(" Tidur+").append(item.sleepBonus);
                 if (item.cookBonus > 0) bonus.append(" Masak+").append(item.cookBonus);
             }
-            labels.add("[" + item.category + "] " + item.name + " - " + formatRupiah(item.price)
-                    + " (Dimiliki: " + qty + bonus + ")");
+            labels.add(item.name + " - " + formatRupiah(item.price) + " (Dimiliki: " + qty + bonus + ")");
         }
 
         generalStoreDialog = new AlertDialog.Builder(this)
-                .setTitle(generalStoreName + " [" + selectedStoreCategory + "] | " + formatRupiah(savingsBalance))
+                .setTitle(category + " | " + formatRupiah(savingsBalance))
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     StoreItem chosen = filtered.get(which);
 
                     if (chosen.backpackCapUpgrade > 0 && backpackCapacity >= chosen.backpackCapUpgrade) {
                         toast("Kapasitas tas ransel saat ini sudah " + backpackCapacity + " atau lebih besar.");
-                        openGeneralStoreDialog();
+                        openGeneralStoreItemsDialog(category);
                         return;
                     }
                     if (chosen.basketCapUpgrade > 0 && basketCapacity >= chosen.basketCapUpgrade) {
                         toast("Kapasitas keranjang rumah saat ini sudah " + basketCapacity + " atau lebih besar.");
-                        openGeneralStoreDialog();
+                        openGeneralStoreItemsDialog(category);
                         return;
                     }
 
@@ -1367,7 +1405,7 @@ public class MainActivity extends AppCompatActivity {
                         String failMsg = "Pembayaran gagal. Saldo tidak cukup untuk " + chosen.name + ".";
                         toast(failMsg);
                         speakQueued(failMsg);
-                        openGeneralStoreDialog();
+                        openGeneralStoreItemsDialog(category);
                         return;
                     }
 
@@ -1386,51 +1424,12 @@ public class MainActivity extends AppCompatActivity {
                             + formatRupiah(chosen.price) + "." + extra
                             + " Sisa tabungan " + formatRupiah(savingsBalance) + ".";
                     announcePayment(msg, true, false);
-                    openGeneralStoreDialog();
+                    openGeneralStoreItemsDialog(category);
                 })
-                .setNeutralButton("Filter (" + categories.get(currentCatIdx) + ")", (dialog, which) -> {
-                    generalStoreDialog = null;
-                    openCategoryFilterDialog(
-                            "Filter Kategori " + generalStoreName,
-                            categories,
-                            currentCatIdx,
-                            chosenCat -> {
-                                selectedStoreCategory = chosenCat;
-                                openGeneralStoreDialog();
-                            },
-                            this::openGeneralStoreDialog
-                    );
-                })
+                .setNeutralButton("Kembali ke Kategori", (dialog, which) -> openGeneralStoreCategoryDialog())
                 .setNegativeButton("Tutup", (dialog, which) -> generalStoreDialog = null)
                 .create();
-
         generalStoreDialog.show();
-    }
-
-    private interface CategorySelectedCallback {
-        void onSelected(String category);
-    }
-
-    private void openCategoryFilterDialog(String title,
-                                           List<String> categories,
-                                           int currentIdx,
-                                           CategorySelectedCallback onSelected,
-                                           Runnable onCancel) {
-        if (!canShowDialog()) return;
-        String[] arr = categories.toArray(new String[0]);
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setSingleChoiceItems(arr, currentIdx, (dialog, which) -> {
-                    dialog.dismiss();
-                    onSelected.onSelected(categories.get(which));
-                })
-                .setNegativeButton("Kembali", (dialog, which) -> {
-                    if (onCancel != null) onCancel.run();
-                })
-                .setOnCancelListener(dialog -> {
-                    if (onCancel != null) onCancel.run();
-                })
-                .show();
     }
 
     private String pickStreet(Area area) {
@@ -2183,8 +2182,8 @@ public class MainActivity extends AppCompatActivity {
         tvHeader.setText("OS_Ojek Surabaya & Sidoarjo");
         btnBackpack.setText("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")");
         btnBasket.setText("Keranjang Rumah (" + basketItems.size() + "/" + basketCapacity + ")");
-        btnSwalayan.setText(swalayanName + " (Belanja)");
-        btnTokoSerbaguna.setText(generalStoreName + " (Belanja)");
+        btnSwalayan.setText(swalayanName + " (Pilih Kategori)");
+        btnTokoSerbaguna.setText(generalStoreName + " (Pilih Kategori)");
         btnShowroom.setText(showroomName + " (Beli & Jual)");
 
         String stats = "Driver: " + driverName + " | Lv." + level + " (" + completedTrips + " trip, next " + getNextLevelInfo() + ")\n"
