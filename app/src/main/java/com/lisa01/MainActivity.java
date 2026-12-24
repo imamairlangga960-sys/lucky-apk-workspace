@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.Gravity;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -60,6 +61,7 @@ public class MainActivity extends AppCompatActivity {
     private static final long COST_LOVE = 25_000L;
     private static final long PRICE_PERTALITE_PER_LITER = 10_000L;
     private static final long PRICE_PERTAMAX_PER_LITER = 15_000L;
+    private static final long EMERGENCY_GIG_PAY = 15_000L;
 
     private SharedPreferences prefs;
     private TextToSpeech tts;
@@ -220,6 +222,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvStats;
     private TextView tvTripStatus;
     private Button btnPickPassenger;
+    private Button btnEmergencyGig;
     private Button btnSwalayan;
     private Button btnTokoSerbaguna;
     private Button btnShowroom;
@@ -261,6 +264,21 @@ public class MainActivity extends AppCompatActivity {
         cancelClockUpdates();
         cancelAutoTripSimulation();
         super.onStop();
+    }
+
+    private void dismissDialogSafely(AlertDialog dialog) {
+        if (dialog != null) {
+            try {
+                if (dialog.isShowing()) {
+                    dialog.dismiss();
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private boolean canShowDialog() {
+        return !isFinishing() && !isDestroyed();
     }
 
     private void startClockUpdates() {
@@ -585,6 +603,10 @@ public class MainActivity extends AppCompatActivity {
         btnPickPassenger.setOnClickListener(v -> pickPassenger());
         root.addView(btnPickPassenger);
 
+        btnEmergencyGig = createActionButton("Kerja Serabutan Darurat (+Rp15rb)", "#8D6E63");
+        btnEmergencyGig.setOnClickListener(v -> doEmergencyGig());
+        root.addView(btnEmergencyGig);
+
         btnSwalayan = createActionButton(swalayanName + " (Belanja)", "#00695C");
         btnSwalayan.setOnClickListener(v -> openSwalayanDialog());
         root.addView(btnSwalayan);
@@ -673,16 +695,32 @@ public class MainActivity extends AppCompatActivity {
                 || getInvQty("pasta_gigi") > 0;
     }
 
+    private void doEmergencyGig() {
+        if (activeTrip != null) {
+            notifyUser("Sedang mengantar penumpang.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        if (stamina < 10) {
+            notifyUser("Stamina terlalu habis. Pulang ke rumah dulu.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        savingsBalance += EMERGENCY_GIG_PAY;
+        stamina = clamp(stamina - 8);
+        hunger = clamp(hunger - 5);
+        thirst = clamp(thirst - 5);
+        saveState();
+        refreshUI();
+        notifyUser("Selesai kerja serabutan. Dapat " + formatRupiah(EMERGENCY_GIG_PAY) + ".", ToneGenerator.TONE_PROP_BEEP);
+    }
+
     private void openSwalayanDialog() {
-        if (isFinishing() || isDestroyed()) return;
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
-        if (swalayanDialog != null && swalayanDialog.isShowing()) {
-            swalayanDialog.dismiss();
-        }
+        dismissDialogSafely(swalayanDialog);
 
         List<String> labels = new ArrayList<>();
         for (GroceryItem item : swalayanItems) {
@@ -694,7 +732,6 @@ public class MainActivity extends AppCompatActivity {
 
         swalayanDialog = new AlertDialog.Builder(this)
                 .setTitle(swalayanName + " | Saldo " + formatRupiah(savingsBalance))
-                .setCancelable(false)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     GroceryItem chosen = swalayanItems.get(which);
                     if (savingsBalance < chosen.price) {
@@ -734,15 +771,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openGeneralStoreDialog() {
-        if (isFinishing() || isDestroyed()) return;
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
-        if (generalStoreDialog != null && generalStoreDialog.isShowing()) {
-            generalStoreDialog.dismiss();
-        }
+        dismissDialogSafely(generalStoreDialog);
 
         List<String> labels = new ArrayList<>();
         for (StoreItem item : generalStoreItems) {
@@ -753,7 +788,6 @@ public class MainActivity extends AppCompatActivity {
 
         generalStoreDialog = new AlertDialog.Builder(this)
                 .setTitle(generalStoreName + " | Saldo " + formatRupiah(savingsBalance))
-                .setCancelable(false)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     StoreItem chosen = generalStoreItems.get(which);
                     if (savingsBalance < chosen.price) {
@@ -926,6 +960,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openShowroomDialog() {
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
@@ -976,6 +1011,7 @@ public class MainActivity extends AppCompatActivity {
         if (!currentMotor.starterBike && currentMotor.price > 0L) {
             long sellPrice = getSellPrice(currentMotor);
             builder.setNeutralButton("Jual " + currentMotor.name + " (" + formatRupiah(sellPrice) + ")", (dialog, which) -> {
+                if (!canShowDialog()) return;
                 new AlertDialog.Builder(this)
                         .setTitle("Konfirmasi Jual Motor")
                         .setMessage("Jual " + currentMotor.name + " seharga " + formatRupiah(sellPrice) + " dan kembali memakai Honda Grand?")
@@ -998,6 +1034,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openSpbuDialog() {
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
             return;
@@ -1133,19 +1170,29 @@ public class MainActivity extends AppCompatActivity {
         return sb.toString();
     }
 
+    private void rebuildFoodList(List<GroceryItem> usableFood, List<String> foodLabels) {
+        usableFood.clear();
+        foodLabels.clear();
+        for (GroceryItem item : swalayanItems) {
+            int qty = getInvQty(item.id);
+            if (qty > 0 && (item.staminaDelta > 0 || item.hungerDelta > 0 || item.thirstDelta > 0)) {
+                usableFood.add(item);
+                foodLabels.add(item.name + " (Stok: " + qty + " | +" + item.hungerDelta + "% lpr, +"
+                        + item.thirstDelta + "% aus, +" + item.staminaDelta + "% sta)");
+            }
+        }
+    }
+
     private void goHome() {
-        if (isFinishing() || isDestroyed()) return;
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             notifyUser("Tunggu penumpang sampai tujuan dulu sebelum pulang.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
-        if (homeDialog != null && homeDialog.isShowing()) {
-            homeDialog.dismiss();
-        }
+        dismissDialogSafely(homeDialog);
 
         boolean hasKitchen = hasKitchenGear();
-        boolean hasBath = hasBathGear();
         int ownedAppliances = 0;
         for (StoreItem item : generalStoreItems) {
             ownedAppliances += getStoreQty(item.id);
@@ -1174,20 +1221,15 @@ public class MainActivity extends AppCompatActivity {
         container.addView(btnSleepMat);
 
         final Button btnBath = new Button(this);
+        boolean hasBath = hasBathGear();
         btnBath.setText(hasBath ? "Mandi di Rumah (Tetap di Rumah)" : "Mandi (Belum Punya Perlengkapan Mandi)");
         btnBath.setAllCaps(false);
         btnBath.setEnabled(hasBath);
         container.addView(btnBath);
 
-        List<GroceryItem> usableFood = new ArrayList<>();
-        List<String> foodLabels = new ArrayList<>();
-        for (GroceryItem item : swalayanItems) {
-            int qty = getInvQty(item.id);
-            if (qty > 0 && (item.staminaDelta > 0 || item.hungerDelta > 0 || item.thirstDelta > 0)) {
-                usableFood.add(item);
-                foodLabels.add(item.name + " (Stok: " + qty + " | +" + item.hungerDelta + "% lpr, +" + item.thirstDelta + "% aus, +" + item.staminaDelta + "% sta)");
-            }
-        }
+        final List<GroceryItem> usableFood = new ArrayList<>();
+        final List<String> foodLabels = new ArrayList<>();
+        rebuildFoodList(usableFood, foodLabels);
 
         final Button btnEat = new Button(this);
         btnEat.setText(usableFood.isEmpty()
@@ -1202,7 +1244,6 @@ public class MainActivity extends AppCompatActivity {
         homeDialog = new AlertDialog.Builder(this)
                 .setTitle("Di Dalam Rumah (" + driverName + ")")
                 .setView(scroll)
-                .setCancelable(false)
                 .setNegativeButton("Keluar Rumah", (dialog, which) -> {
                     homeDialog = null;
                     notifyUser("Keluar dari rumah di " + homeAddress + ".", ToneGenerator.TONE_PROP_BEEP);
@@ -1256,11 +1297,15 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnEat.setOnClickListener(v -> {
+            if (!canShowDialog()) return;
+            rebuildFoodList(usableFood, foodLabels);
             if (usableFood.isEmpty()) return;
-            new AlertDialog.Builder(this)
+
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, foodLabels);
+            AlertDialog foodDialog = new AlertDialog.Builder(this)
                     .setTitle(hasKitchen ? "Pilih Makanan untuk Dimasak" : "Pilih Bekal (Tanpa Dapur)")
-                    .setCancelable(false)
-                    .setItems(foodLabels.toArray(new String[0]), (d, which) -> {
+                    .setAdapter(adapter, (d, which) -> {
+                        if (which < 0 || which >= usableFood.size()) return;
                         GroceryItem item = usableFood.get(which);
                         int curQty = getInvQty(item.id);
                         if (curQty <= 0) return;
@@ -1279,28 +1324,21 @@ public class MainActivity extends AppCompatActivity {
                         tvActivityLog.setText("Terakhir: " + msg);
                         notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
 
-                        // Refresh daftar makanan yang masih tersedia
-                        usableFood.clear();
-                        foodLabels.clear();
-                        for (GroceryItem gi : swalayanItems) {
-                            int qty = getInvQty(gi.id);
-                            if (qty > 0 && (gi.staminaDelta > 0 || gi.hungerDelta > 0 || gi.thirstDelta > 0)) {
-                                usableFood.add(gi);
-                                foodLabels.add(gi.name + " (Stok: " + qty + " | +" + gi.hungerDelta + "% lpr, +" + gi.thirstDelta + "% aus, +" + gi.staminaDelta + "% sta)");
-                            }
-                        }
+                        rebuildFoodList(usableFood, foodLabels);
+                        adapter.notifyDataSetChanged();
                         btnEat.setEnabled(!usableFood.isEmpty());
                         btnEat.setText(usableFood.isEmpty()
                                 ? "Makan / Masak (Stok Makanan Kosong)"
                                 : (hasKitchen ? "Masak & Makan di Rumah (" + usableFood.size() + " stok)" : "Makan Darurat Tanpa Dapur (" + usableFood.size() + " stok)"));
                     })
                     .setNegativeButton("Kembali ke Ruang Rumah", null)
-                    .show();
+                    .create();
+            foodDialog.show();
         });
 
         String ttsIntro = "Masuk ke rumah di " + homeAddress + ". Hanya ada tikar untuk tidur.";
         if (!hasKitchen) ttsIntro += " Peralatan dapur belum ada.";
-        if (!hasBath) ttsIntro += " Peralatan mandi belum ada.";
+        if (!hasBathGear()) ttsIntro += " Peralatan mandi belum ada.";
         speak(ttsIntro);
 
         homeDialog.show();
@@ -1324,6 +1362,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openSettingsDialog() {
+        if (!canShowDialog()) return;
         if (activeTrip != null) {
             toast("Pengaturan bisa dibuka setelah penumpang turun.");
             return;
@@ -1515,6 +1554,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean canCare = activeTrip == null;
+        btnEmergencyGig.setEnabled(canCare && stamina >= 10);
         btnSwalayan.setEnabled(canCare && savingsBalance >= 4_000L);
         btnTokoSerbaguna.setEnabled(canCare && savingsBalance >= 35_000L);
         btnShowroom.setEnabled(canCare);
@@ -1548,18 +1588,12 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         cancelClockUpdates();
         cancelAutoTripSimulation();
-        if (swalayanDialog != null && swalayanDialog.isShowing()) {
-            swalayanDialog.dismiss();
-            swalayanDialog = null;
-        }
-        if (generalStoreDialog != null && generalStoreDialog.isShowing()) {
-            generalStoreDialog.dismiss();
-            generalStoreDialog = null;
-        }
-        if (homeDialog != null && homeDialog.isShowing()) {
-            homeDialog.dismiss();
-            homeDialog = null;
-        }
+        dismissDialogSafely(swalayanDialog);
+        swalayanDialog = null;
+        dismissDialogSafely(generalStoreDialog);
+        generalStoreDialog = null;
+        dismissDialogSafely(homeDialog);
+        homeDialog = null;
         if (tts != null) {
             tts.stop();
             tts.shutdown();
