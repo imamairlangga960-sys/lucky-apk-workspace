@@ -1,4 +1,4 @@
-package com.arjuno1;
+package com.cahya;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -1912,4 +1912,364 @@ public class MainActivity extends AppCompatActivity {
             int loveGain = 5 + (bonus / 4);
             stamina = clamp(stamina + staGain);
             hunger = clamp(hunger - 5);
-            thirst = clamp(thirs
+            thirst = clamp(thirst - 5);
+            love = clamp(love + loveGain);
+            saveState();
+            refreshUI();
+            tvRoom.setText(buildHomeStatusText());
+            String msg = "Tidur di ruangan tempat tidur. Stamina +" + staGain + "%.";
+            tvLog.setText("Terakhir: " + msg);
+            notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
+        });
+
+        btnFamilyRoom.setOnClickListener(v -> {
+            boolean hasTv = getStoreQty("televisi") > 0;
+            int staGain = hasTv ? 15 : 8;
+            int loveGain = hasTv ? 12 : 5;
+            stamina = clamp(stamina + staGain);
+            love = clamp(love + loveGain);
+            saveState();
+            refreshUI();
+            tvRoom.setText(buildHomeStatusText());
+            String msg = hasTv
+                    ? "Bersantai & nonton TV di ruangan keluarga. Stamina +" + staGain + "%, cinta +" + loveGain + "%."
+                    : "Bersantai di ruangan keluarga. Stamina +" + staGain + "%.";
+            tvLog.setText("Terakhir: " + msg);
+            notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
+        });
+
+        homeDialog = new AlertDialog.Builder(this)
+                .setTitle("Di Dalam Rumah (" + driverName + ")")
+                .setView(scroll)
+                .setNegativeButton("Keluar Rumah", (dialog, which) -> {
+                    homeDialog = null;
+                    saveState();
+                    notifyUser("Keluar dari rumah di " + homeAddress + ".", ToneGenerator.TONE_PROP_BEEP);
+                })
+                .create();
+        homeDialog.show();
+    }
+
+    private void boostLove() {
+        if (activeTrip != null) {
+            notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        if (savingsBalance < COST_LOVE) {
+            notifyUser("Pembayaran gagal. Saldo tabungan tidak cukup.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        savingsBalance -= COST_LOVE;
+        love = clamp(love + 35);
+        saveState();
+        refreshUI();
+        announcePayment("Pembayaran tersimpan. Quality time " + formatRupiah(COST_LOVE)
+                + ". Cinta " + love + " persen. Sisa tabungan " + formatRupiah(savingsBalance) + ".", false, false);
+    }
+
+    private EditText addLabeledEditText(LinearLayout container, String label, String initialValue, int inputType, boolean topPad) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        if (topPad) tv.setPadding(0, dp(10), 0, 0);
+        container.addView(tv);
+        EditText et = new EditText(this);
+        et.setText(initialValue);
+        et.setInputType(inputType);
+        container.addView(et);
+        return et;
+    }
+
+    private void openSettingsDialog() {
+        if (!canShowDialog()) return;
+        if (activeTrip != null) {
+            toast("Pengaturan bisa dibuka setelah penumpang turun.");
+            return;
+        }
+        dismissDialogSafely(settingsDialog);
+
+        final int[] tempVolume = {ttsVolumePercent};
+        final int[] tempRate = {ttsRatePercent};
+        final String[] tempMode = {ttsSpeechMode};
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(16);
+        container.setPadding(p, p, p, p);
+
+        final EditText etName = addLabeledEditText(container, "Nama Karakter Tukang Ojek:", driverName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, false);
+        final EditText etHome = addLabeledEditText(container, "Alamat Rumah:", homeAddress,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, true);
+        final EditText etSwalayan = addLabeledEditText(container, "Nama Swalayan:", swalayanName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
+        final EditText etShowroom = addLabeledEditText(container, "Nama Showroom Motor:", showroomName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
+        final EditText etStore = addLabeledEditText(container, "Nama Toko Serbaguna:", generalStoreName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
+
+        final TextView lblMode = new TextView(this);
+        lblMode.setPadding(0, dp(12), 0, dp(4));
+        container.addView(lblMode);
+
+        Button btnModeDefault = new Button(this);
+        btnModeDefault.setText("Default Aplikasi (id-ID + Atur Kecepatan)");
+        btnModeDefault.setAllCaps(false);
+        container.addView(btnModeDefault);
+
+        Button btnModeSystem = new Button(this);
+        btnModeSystem.setText("Pengaturan Sistem HP Pengguna");
+        btnModeSystem.setAllCaps(false);
+        container.addView(btnModeSystem);
+
+        final TextView lblVol = new TextView(this);
+        lblVol.setPadding(0, dp(12), 0, dp(4));
+        container.addView(lblVol);
+
+        final SeekBar seekVol = new SeekBar(this);
+        seekVol.setMax(MAX_TTS_VOLUME);
+        seekVol.setProgress(tempVolume[0]);
+        container.addView(seekVol);
+
+        final TextView lblRate = new TextView(this);
+        lblRate.setPadding(0, dp(12), 0, dp(4));
+        container.addView(lblRate);
+
+        final SeekBar seekRate = new SeekBar(this);
+        seekRate.setMax(MAX_TTS_RATE - MIN_TTS_RATE);
+        seekRate.setProgress(tempRate[0] - MIN_TTS_RATE);
+        container.addView(seekRate);
+
+        Runnable refreshModeUi = () -> {
+            boolean isSystem = TTS_MODE_SYSTEM.equals(tempMode[0]);
+            lblMode.setText("Mode Ucapan TTS: " + (isSystem ? "Pengaturan Sistem HP" : "Default"));
+            lblVol.setText("Volume Suara TTS: " + tempVolume[0] + "%" + (tempVolume[0] > 100 ? " (Boost Maks)" : ""));
+            lblRate.setText(isSystem ? "Kecepatan TTS: Mengikuti Pengaturan Sistem HP" : formatRateLabel(tempRate[0]));
+            seekRate.setEnabled(!isSystem);
+        };
+
+        btnModeDefault.setOnClickListener(v -> {
+            tempMode[0] = TTS_MODE_DEFAULT;
+            refreshModeUi.run();
+            speakWithSettings("Mode ucapan default aktif", tempVolume[0], tempRate[0], tempMode[0], TextToSpeech.QUEUE_FLUSH);
+        });
+        btnModeSystem.setOnClickListener(v -> {
+            tempMode[0] = TTS_MODE_SYSTEM;
+            refreshModeUi.run();
+            speakWithSettings("Mode ucapan mengikuti pengaturan sistem HP", tempVolume[0], tempRate[0], tempMode[0], TextToSpeech.QUEUE_FLUSH);
+        });
+        seekVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int progress, boolean fromUser) { tempVolume[0] = progress; refreshModeUi.run(); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { speakWithSettings("Tes volume " + tempVolume[0] + " persen", tempVolume[0], tempRate[0], tempMode[0], TextToSpeech.QUEUE_FLUSH); }
+        });
+        seekRate.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int progress, boolean fromUser) { tempRate[0] = MIN_TTS_RATE + progress; refreshModeUi.run(); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { speakWithSettings("Tes kecepatan " + formatSpeedMultiplier(tempRate[0]), tempVolume[0], tempRate[0], tempMode[0], TextToSpeech.QUEUE_FLUSH); }
+        });
+        refreshModeUi.run();
+
+        scroll.addView(container);
+
+        settingsDialog = new AlertDialog.Builder(this)
+                .setTitle("Pengaturan OS_Ojek Surabaya & Sidoarjo")
+                .setView(scroll)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    settingsDialog = null;
+                    String newName = etName.getText().toString().trim();
+                    String newHome = etHome.getText().toString().trim();
+                    String newSwalayan = etSwalayan.getText().toString().trim();
+                    String newShowroom = etShowroom.getText().toString().trim();
+                    String newStore = etStore.getText().toString().trim();
+
+                    if (!newName.isEmpty()) driverName = newName;
+                    if (!newHome.isEmpty()) homeAddress = newHome;
+                    if (!newSwalayan.isEmpty()) swalayanName = newSwalayan;
+                    if (!newShowroom.isEmpty()) showroomName = newShowroom;
+                    if (!newStore.isEmpty()) generalStoreName = newStore;
+
+                    ttsVolumePercent = clampVolume(tempVolume[0]);
+                    ttsRatePercent = clampRate(tempRate[0]);
+                    ttsSpeechMode = tempMode[0];
+
+                    applyMediaVolumeBoost(ttsVolumePercent);
+                    applyTtsModeSettings(ttsSpeechMode, ttsRatePercent);
+                    initToneGenerator();
+                    saveState();
+                    refreshUI();
+                    speak("Pengaturan disimpan.");
+                })
+                .setNegativeButton("Batal", (dialog, which) -> settingsDialog = null)
+                .create();
+        settingsDialog.show();
+    }
+
+    // =========================================================================
+    // Helper Umum & Dialog
+    // =========================================================================
+
+    private GroceryItem getGroceryById(String id) {
+        for (GroceryItem item : swalayanItems) if (item.id.equals(id)) return item;
+        return null;
+    }
+
+    private StoreItem getStoreItemById(String id) {
+        for (StoreItem item : generalStoreItems) if (item.id.equals(id)) return item;
+        return null;
+    }
+
+    private Motorcycle getMotorById(String id) {
+        for (Motorcycle m : showroomMotors) if (m.id.equals(id)) return m;
+        return showroomMotors.get(0);
+    }
+
+    private Motorcycle getActiveMotor() {
+        for (Motorcycle m : showroomMotors) if (m.id.equals(activeMotorId)) return m;
+        activeMotorId = STARTER_MOTOR_ID;
+        if (prefs != null) prefs.edit().putString(KEY_MOTOR_ID, activeMotorId).apply();
+        return getMotorById(STARTER_MOTOR_ID);
+    }
+
+    private int getInvQty(String id) {
+        Integer v = inventory.get(id);
+        return v == null ? 0 : Math.max(0, v);
+    }
+
+    private int getStoreQty(String id) {
+        Integer v = storeInventory.get(id);
+        return v == null ? 0 : Math.max(0, v);
+    }
+
+    private int getTotalBasketCount() {
+        return basketItems.size() + basketStoreItems.size();
+    }
+
+    private boolean isEdibleGrocery(GroceryItem item) {
+        return item.staminaDelta > 0 || item.hungerDelta > 0 || item.thirstDelta > 0;
+    }
+
+    private boolean hasFridge() {
+        return getStoreQty("kulkas") > 0;
+    }
+
+    private boolean hasKitchenGear() {
+        return getStoreQty("spatula") > 0 || getStoreQty("peralatan_makan_minum") > 0
+                || getStoreQty("wajan") > 0 || getStoreQty("panci_set") > 0
+                || getStoreQty("kompor") > 0 || getStoreQty("rice_cooker") > 0
+                || getStoreQty("microwave") > 0 || getStoreQty("blender") > 0;
+    }
+
+    private boolean hasBathGear() {
+        return getInvQty("sabun_mandi") > 0 || getInvQty("sampo") > 0
+                || getInvQty("sikat_gigi") > 0 || getInvQty("pasta_gigi") > 0;
+    }
+
+    private boolean hasTvOrFamilyRoomGear() {
+        return getStoreQty("televisi") > 0 || getStoreQty("kipas_angin") > 0
+                || getStoreQty("ac_rumah") > 0 || getStoreQty("air_purifier") > 0;
+    }
+
+    private int getElectronicsCount() {
+        int count = 0;
+        for (StoreItem item : generalStoreItems) {
+            if (CAT_TOKO_ELEKTRONIK.equals(item.category)) count += getStoreQty(item.id);
+        }
+        return count;
+    }
+
+    private int getSleepElectronicsBonus() {
+        int raw = 0;
+        for (StoreItem item : generalStoreItems) {
+            if (getStoreQty(item.id) > 0 && item.sleepBonus > 0) raw += item.sleepBonus;
+        }
+        return Math.min(25, raw);
+    }
+
+    private int getCookElectronicsBonus() {
+        int raw = 0;
+        for (StoreItem item : generalStoreItems) {
+            if (getStoreQty(item.id) > 0 && item.cookBonus > 0) raw += item.cookBonus;
+        }
+        return Math.min(25, raw);
+    }
+
+    private int getDriverLevel() {
+        if (completedTrips >= 100) return 5;
+        if (completedTrips >= 75) return 4;
+        if (completedTrips >= 50) return 3;
+        if (completedTrips >= 25) return 2;
+        return 1;
+    }
+
+    private String getNextLevelInfo() {
+        switch (getDriverLevel()) {
+            case 1: return "25 trip (Lv.2)";
+            case 2: return "50 trip (Lv.3)";
+            case 3: return "75 trip (Lv.4)";
+            case 4: return "100 trip (Lv.5)";
+            default: return "Maksimal (Lv.5)";
+        }
+    }
+
+    private int clamp(int value) {
+        return Math.max(0, Math.min(100, value));
+    }
+
+    private int clampVolume(int volPercent) {
+        return Math.max(0, Math.min(MAX_TTS_VOLUME, volPercent));
+    }
+
+    private int clampRate(int ratePercent) {
+        return Math.max(MIN_TTS_RATE, Math.min(MAX_TTS_RATE, ratePercent));
+    }
+
+    private String formatRateLabel(int ratePercent) {
+        String mode = ratePercent < 90 ? "Pelan" : (ratePercent > 130 ? "Sangat Cepat" : (ratePercent > 110 ? "Cepat" : "Normal"));
+        return "Kecepatan TTS: " + mode + " (" + formatSpeedMultiplier(ratePercent) + ")";
+    }
+
+    private String formatSpeedMultiplier(int ratePercent) {
+        return String.format(Locale.US, "%.1fx", ratePercent / 100f);
+    }
+
+    private String formatLiters(double liters) {
+        return String.format(Locale.US, "%.1f L", liters);
+    }
+
+    private String formatRupiah(long amount) {
+        return rupiahFormat.format(amount);
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean canShowDialog() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    private void dismissDialogSafely(AlertDialog dialog) {
+        if (dialog != null) {
+            try {
+                if (dialog.isShowing()) dialog.dismiss();
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private void dismissAllDialogs() {
+        dismissDialogSafely(backpackDialog); backpackDialog = null;
+        dismissDialogSafely(basketDialog); basketDialog = null;
+        dismissDialogSafely(swalayanDialog); swalayanDialog = null;
+        dismissDialogSafely(generalStoreDialog); generalStoreDialog = null;
+        dismissDialogSafely(showroomDialog); showroomDialog = null;
+        dismissDialogSafely(spbuDialog); spbuDialog = null;
+        dismissDialogSafely(homeDialog); homeDialog = null;
+        dismissDialogSafely(settingsDialog); settingsDialog = null;
+    }
+}

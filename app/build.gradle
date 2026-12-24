@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.arjuno1'
+    namespace 'com.cahya'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.arjuno1"
+        applicationId "com.cahya"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "2.3.0.2.1.9"
+        versionCode 4
+        versionName "2.3.0.2.2.0"
     }
 
     buildTypes {
