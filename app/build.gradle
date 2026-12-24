@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.arjuno'
+    namespace 'com.arjuno1'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.arjuno"
+        applicationId "com.arjuno1"
         minSdk 24
         targetSdk 34
         versionCode 3

@@ -1,4 +1,4 @@
-package com.arjuno;
+package com.arjuno1;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -439,7 +439,6 @@ public class MainActivity extends AppCompatActivity {
     private void initGeneralStoreItems() {
         generalStoreItems.clear();
 
-        // Tas Ransel berbagai kapasitas (10 - 100)
         generalStoreItems.add(new StoreItem("ransel_20", "Tas Ransel Kapasitas 20", "Tas & Keranjang", 45_000L, 1, 1, 0, 0, 20, 0));
         generalStoreItems.add(new StoreItem("ransel_30", "Tas Ransel Kapasitas 30", "Tas & Keranjang", 85_000L, 1, 1, 0, 0, 30, 0));
         generalStoreItems.add(new StoreItem("ransel_40", "Tas Ransel Kapasitas 40", "Tas & Keranjang", 130_000L, 1, 1, 0, 0, 40, 0));
@@ -450,7 +449,6 @@ public class MainActivity extends AppCompatActivity {
         generalStoreItems.add(new StoreItem("ransel_90", "Tas Ransel Kapasitas 90", "Tas & Keranjang", 485_000L, 2, 3, 0, 0, 90, 0));
         generalStoreItems.add(new StoreItem("ransel_100", "Tas Ransel Kapasitas 100", "Tas & Keranjang", 590_000L, 3, 3, 0, 0, 100, 0));
 
-        // Keranjang Kebutuhan Rumah berbagai kapasitas (10 - 100)
         generalStoreItems.add(new StoreItem("keranjang_20", "Keranjang Rumah Kapasitas 20", "Tas & Keranjang", 35_000L, 0, 1, 0, 0, 0, 20));
         generalStoreItems.add(new StoreItem("keranjang_30", "Keranjang Rumah Kapasitas 30", "Tas & Keranjang", 70_000L, 0, 1, 0, 0, 0, 30));
         generalStoreItems.add(new StoreItem("keranjang_40", "Keranjang Rumah Kapasitas 40", "Tas & Keranjang", 110_000L, 0, 1, 0, 0, 0, 40));
@@ -461,7 +459,6 @@ public class MainActivity extends AppCompatActivity {
         generalStoreItems.add(new StoreItem("keranjang_90", "Keranjang Rumah Kapasitas 90", "Tas & Keranjang", 425_000L, 0, 3, 0, 0, 0, 90));
         generalStoreItems.add(new StoreItem("keranjang_100", "Keranjang Rumah Kapasitas 100", "Tas & Keranjang", 520_000L, 0, 3, 0, 0, 0, 100));
 
-        // Rumah Tangga
         generalStoreItems.add(new StoreItem("spatula", "Spatula Silikon / Kayu", "Rumah Tangga", 25_000L, 1, 2, 0, 2));
         generalStoreItems.add(new StoreItem("sapu_pel", "Sapu & Pel Lantai Set", "Rumah Tangga", 65_000L, 2, 3, 2, 0));
         generalStoreItems.add(new StoreItem("peralatan_makan_minum", "Peralatan Makan & Minum (12 pcs)", "Rumah Tangga", 85_000L, 2, 4, 0, 3));
@@ -471,7 +468,6 @@ public class MainActivity extends AppCompatActivity {
         generalStoreItems.add(new StoreItem("lemari", "Lemari Pakaian 2 Pintu", "Rumah Tangga", 980_000L, 4, 9, 4, 0));
         generalStoreItems.add(new StoreItem("kasur_bantal_guling", "Kasur Busa, Bantal & Guling", "Rumah Tangga", 1_250_000L, 10, 12, 12, 0));
 
-        // Elektronik
         generalStoreItems.add(new StoreItem("lampu_led", "Lampu LED Hemat Energi", "Elektronik", 38_000L, 1, 2, 2, 1));
         generalStoreItems.add(new StoreItem("teko_listrik", "Teko Listrik (Kettle)", "Elektronik", 145_000L, 2, 3, 0, 4));
         generalStoreItems.add(new StoreItem("kipas_angin", "Kipas Angin Berdiri", "Elektronik", 245_000L, 5, 6, 6, 0));
@@ -544,6 +540,31 @@ public class MainActivity extends AppCompatActivity {
         return getStoreQty("kulkas") > 0;
     }
 
+    private void loadSlotList(String countKey, String prefix, int maxAllowed, List<String> target) {
+        target.clear();
+        int count = Math.max(0, Math.min(maxAllowed, prefs.getInt(countKey, 0)));
+        for (int i = 0; i < count; i++) {
+            String itemId = prefs.getString(prefix + i, null);
+            if (itemId != null && getGroceryById(itemId) != null) {
+                target.add(itemId);
+            }
+        }
+    }
+
+    private void saveSlotList(SharedPreferences.Editor editor, String countKey, String prefix,
+                              List<String> list, int maxCap, int previousMax) {
+        int size = Math.min(maxCap, list.size());
+        editor.putInt(countKey, size);
+        int limit = Math.max(maxCap, previousMax);
+        for (int i = 0; i < limit; i++) {
+            if (i < size) {
+                editor.putString(prefix + i, list.get(i));
+            } else {
+                editor.remove(prefix + i);
+            }
+        }
+    }
+
     private void loadState() {
         driverName = prefs.getString(KEY_NAME, "Cak Slamet");
         homeAddress = prefs.getString(KEY_HOME, "Jl. Karah Agung No. 12, Surabaya");
@@ -571,46 +592,22 @@ public class MainActivity extends AppCompatActivity {
 
         inventory.clear();
         for (GroceryItem item : swalayanItems) {
-            int qty = Math.max(0, prefs.getInt("inv_" + item.id, 0));
-            inventory.put(item.id, qty);
+            inventory.put(item.id, Math.max(0, prefs.getInt("inv_" + item.id, 0)));
         }
 
         storeInventory.clear();
         for (StoreItem item : generalStoreItems) {
-            int qty = Math.max(0, prefs.getInt("store_" + item.id, 0));
-            storeInventory.put(item.id, qty);
+            storeInventory.put(item.id, Math.max(0, prefs.getInt("store_" + item.id, 0)));
         }
 
-        backpackItems.clear();
-        int bpCount = Math.max(0, Math.min(backpackCapacity, prefs.getInt(KEY_BACKPACK_COUNT, 0)));
-        for (int i = 0; i < bpCount; i++) {
-            String itemId = prefs.getString("backpack_" + i, null);
-            if (itemId != null && getGroceryById(itemId) != null) {
-                backpackItems.add(itemId);
-            }
-        }
-
-        basketItems.clear();
-        int bskCount = Math.max(0, Math.min(basketCapacity, prefs.getInt(KEY_BASKET_COUNT, 0)));
-        for (int i = 0; i < bskCount; i++) {
-            String itemId = prefs.getString("basket_" + i, null);
-            if (itemId != null && getGroceryById(itemId) != null) {
-                basketItems.add(itemId);
-            }
-        }
-
-        fridgeItems.clear();
-        int frCount = Math.max(0, prefs.getInt(KEY_FRIDGE_COUNT, 0));
-        for (int i = 0; i < frCount; i++) {
-            String itemId = prefs.getString("fridge_" + i, null);
-            if (itemId != null && getGroceryById(itemId) != null) {
-                fridgeItems.add(itemId);
-            }
-        }
+        loadSlotList(KEY_BACKPACK_COUNT, "backpack_", backpackCapacity, backpackItems);
+        loadSlotList(KEY_BASKET_COUNT, "basket_", basketCapacity, basketItems);
+        loadSlotList(KEY_FRIDGE_COUNT, "fridge_", Integer.MAX_VALUE, fridgeItems);
     }
 
     private void saveState() {
         if (prefs == null) return;
+        int prevFridge = prefs.getInt(KEY_FRIDGE_COUNT, 0);
         SharedPreferences.Editor editor = prefs.edit()
                 .putString(KEY_NAME, driverName)
                 .putString(KEY_HOME, homeAddress)
@@ -642,35 +639,9 @@ public class MainActivity extends AppCompatActivity {
             editor.putInt("store_" + item.id, Math.max(0, qty));
         }
 
-        int bpSize = Math.min(backpackCapacity, backpackItems.size());
-        editor.putInt(KEY_BACKPACK_COUNT, bpSize);
-        for (int i = 0; i < MAX_CAPACITY; i++) {
-            if (i < bpSize) {
-                editor.putString("backpack_" + i, backpackItems.get(i));
-            } else {
-                editor.remove("backpack_" + i);
-            }
-        }
-
-        int bskSize = Math.min(basketCapacity, basketItems.size());
-        editor.putInt(KEY_BASKET_COUNT, bskSize);
-        for (int i = 0; i < MAX_CAPACITY; i++) {
-            if (i < bskSize) {
-                editor.putString("basket_" + i, basketItems.get(i));
-            } else {
-                editor.remove("basket_" + i);
-            }
-        }
-
-        int prevFridge = prefs.getInt(KEY_FRIDGE_COUNT, 0);
-        editor.putInt(KEY_FRIDGE_COUNT, fridgeItems.size());
-        for (int i = 0; i < Math.max(prevFridge, fridgeItems.size()); i++) {
-            if (i < fridgeItems.size()) {
-                editor.putString("fridge_" + i, fridgeItems.get(i));
-            } else {
-                editor.remove("fridge_" + i);
-            }
-        }
+        saveSlotList(editor, KEY_BACKPACK_COUNT, "backpack_", backpackItems, backpackCapacity, MAX_CAPACITY);
+        saveSlotList(editor, KEY_BASKET_COUNT, "basket_", basketItems, basketCapacity, MAX_CAPACITY);
+        saveSlotList(editor, KEY_FRIDGE_COUNT, "fridge_", fridgeItems, fridgeItems.size(), prevFridge);
         editor.apply();
     }
 
@@ -1056,6 +1027,22 @@ public class MainActivity extends AppCompatActivity {
         return new ArrayList<>(set);
     }
 
+    private void moveToFridge(List<String> sourceList, int index, GroceryItem item, Runnable reopenDialog) {
+        if (!hasFridge()) {
+            notifyUser("Belum memiliki kulkas. Beli Kulkas 2 Pintu di " + generalStoreName + " terlebih dahulu.",
+                    ToneGenerator.TONE_PROP_NACK);
+            reopenDialog.run();
+            return;
+        }
+        String itemId = sourceList.remove(index);
+        fridgeItems.add(itemId);
+        saveState();
+        refreshUI();
+        notifyUser(item.name + " disimpan ke dalam kulkas (" + fridgeItems.size() + " barang).",
+                ToneGenerator.TONE_PROP_ACK);
+        reopenDialog.run();
+    }
+
     private void openBackpackDialog() {
         if (!canShowDialog()) return;
         dismissDialogSafely(backpackDialog);
@@ -1083,8 +1070,7 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")")
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     if (which < 0 || which >= backpackItems.size()) return;
-                    String itemId = backpackItems.get(which);
-                    GroceryItem item = getGroceryById(itemId);
+                    GroceryItem item = getGroceryById(backpackItems.get(which));
                     if (item == null) return;
 
                     new AlertDialog.Builder(this)
@@ -1102,21 +1088,8 @@ public class MainActivity extends AppCompatActivity {
                                         ToneGenerator.TONE_PROP_ACK);
                                 openBackpackDialog();
                             })
-                            .setNeutralButton("Taruh dalam Kulkas", (d, w) -> {
-                                if (!hasFridge()) {
-                                    notifyUser("Belum memiliki kulkas. Beli Kulkas 2 Pintu di " + generalStoreName + " terlebih dahulu.",
-                                            ToneGenerator.TONE_PROP_NACK);
-                                    openBackpackDialog();
-                                    return;
-                                }
-                                backpackItems.remove(which);
-                                fridgeItems.add(itemId);
-                                saveState();
-                                refreshUI();
-                                notifyUser(item.name + " disimpan ke dalam kulkas (" + fridgeItems.size() + " barang).",
-                                        ToneGenerator.TONE_PROP_ACK);
-                                openBackpackDialog();
-                            })
+                            .setNeutralButton("Taruh dalam Kulkas", (d, w) ->
+                                    moveToFridge(backpackItems, which, item, this::openBackpackDialog))
                             .setNegativeButton("Batal", (d, w) -> openBackpackDialog())
                             .show();
                 })
@@ -1179,21 +1152,8 @@ public class MainActivity extends AppCompatActivity {
                                         ToneGenerator.TONE_PROP_ACK);
                                 openBasketDialog();
                             })
-                            .setNeutralButton("Taruh dalam Kulkas", (d, w) -> {
-                                if (!hasFridge()) {
-                                    notifyUser("Belum memiliki kulkas. Beli Kulkas 2 Pintu di " + generalStoreName + " terlebih dahulu.",
-                                            ToneGenerator.TONE_PROP_NACK);
-                                    openBasketDialog();
-                                    return;
-                                }
-                                basketItems.remove(which);
-                                fridgeItems.add(itemId);
-                                saveState();
-                                refreshUI();
-                                notifyUser(item.name + " disimpan ke dalam kulkas (" + fridgeItems.size() + " barang).",
-                                        ToneGenerator.TONE_PROP_ACK);
-                                openBasketDialog();
-                            })
+                            .setNeutralButton("Taruh dalam Kulkas", (d, w) ->
+                                    moveToFridge(basketItems, which, item, this::openBasketDialog))
                             .setNegativeButton("Batal", (d, w) -> openBasketDialog())
                             .show();
                 })
@@ -1341,6 +1301,18 @@ public class MainActivity extends AppCompatActivity {
         announcePayment(msg, true, false);
     }
 
+    private String applyCapacityUpgrade(StoreItem chosen) {
+        if (chosen.backpackCapUpgrade > 0) {
+            backpackCapacity = chosen.backpackCapUpgrade;
+            return " Kapasitas tas ransel sekarang " + backpackCapacity + ".";
+        }
+        if (chosen.basketCapUpgrade > 0) {
+            basketCapacity = chosen.basketCapUpgrade;
+            return " Kapasitas keranjang rumah sekarang " + basketCapacity + ".";
+        }
+        return "";
+    }
+
     private void openGeneralStoreDialog() {
         if (!canShowDialog()) return;
         if (activeTrip != null) {
@@ -1400,16 +1372,9 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     savingsBalance -= chosen.price;
-                    int newQty = getStoreQty(chosen.id) + 1;
-                    storeInventory.put(chosen.id, newQty);
+                    storeInventory.put(chosen.id, getStoreQty(chosen.id) + 1);
                     generalStoreCount++;
-
-                    if (chosen.backpackCapUpgrade > 0) {
-                        backpackCapacity = chosen.backpackCapUpgrade;
-                    }
-                    if (chosen.basketCapUpgrade > 0) {
-                        basketCapacity = chosen.basketCapUpgrade;
-                    }
+                    String extra = applyCapacityUpgrade(chosen);
 
                     stamina = clamp(stamina + chosen.staminaBonus);
                     love = clamp(love + chosen.loveBonus);
@@ -1417,12 +1382,6 @@ public class MainActivity extends AppCompatActivity {
                     saveState();
                     refreshUI();
 
-                    String extra = "";
-                    if (chosen.backpackCapUpgrade > 0) {
-                        extra = " Kapasitas tas ransel sekarang " + backpackCapacity + ".";
-                    } else if (chosen.basketCapUpgrade > 0) {
-                        extra = " Kapasitas keranjang rumah sekarang " + basketCapacity + ".";
-                    }
                     String msg = "Pembayaran tersimpan. Membeli " + chosen.name + " seharga "
                             + formatRupiah(chosen.price) + "." + extra
                             + " Sisa tabungan " + formatRupiah(savingsBalance) + ".";
@@ -2078,6 +2037,19 @@ public class MainActivity extends AppCompatActivity {
         announcePayment(msg, false, false);
     }
 
+    private EditText addLabeledEditText(LinearLayout container, String label, String initialValue, int inputType, boolean topPad) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        if (topPad) tv.setPadding(0, dp(10), 0, 0);
+        container.addView(tv);
+
+        EditText et = new EditText(this);
+        et.setText(initialValue);
+        et.setInputType(inputType);
+        container.addView(et);
+        return et;
+    }
+
     private void openSettingsDialog() {
         if (!canShowDialog()) return;
         if (activeTrip != null) {
@@ -2096,53 +2068,217 @@ public class MainActivity extends AppCompatActivity {
         int p = dp(16);
         container.setPadding(p, p, p, p);
 
-        TextView lblName = new TextView(this);
-        lblName.setText("Nama Karakter Tukang Ojek:");
-        container.addView(lblName);
+        final EditText etName = addLabeledEditText(container, "Nama Karakter Tukang Ojek:", driverName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, false);
+        final EditText etHome = addLabeledEditText(container, "Alamat Rumah:", homeAddress,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, true);
+        final EditText etSwalayan = addLabeledEditText(container, "Nama Swalayan:", swalayanName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
+        final EditText etShowroom = addLabeledEditText(container, "Nama Showroom Motor:", showroomName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
+        final EditText etStore = addLabeledEditText(container, "Nama Toko Serbaguna:", generalStoreName,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, true);
 
-        final EditText etName = new EditText(this);
-        etName.setText(driverName);
-        etName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        container.addView(etName);
+        final TextView lblVol = new TextView(this);
+        lblVol.setText("Volume Suara TTS: " + tempVolume[0] + "%");
+        lblVol.setPadding(0, dp(12), 0, dp(4));
+        container.addView(lblVol);
 
-        TextView lblHome = new TextView(this);
-        lblHome.setText("Alamat Rumah:");
-        lblHome.setPadding(0, dp(10), 0, 0);
-        container.addView(lblHome);
+        final SeekBar seekVol = new SeekBar(this);
+        seekVol.setMax(100);
+        seekVol.setProgress(tempVolume[0]);
+        seekVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                tempVolume[0] = progress;
+                lblVol.setText("Volume Suara TTS: " + progress + "%");
+            }
 
-        final EditText etHome = new EditText(this);
-        etHome.setText(homeAddress);
-        etHome.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        container.addView(etHome);
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
 
-        TextView lblSwalayan = new TextView(this);
-        lblSwalayan.setText("Nama Swalayan:");
-        lblSwalayan.setPadding(0, dp(10), 0, 0);
-        container.addView(lblSwalayan);
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                speakWithSettings("Tes volume " + tempVolume[0] + " persen", tempVolume[0], tempRate[0], TextToSpeech.QUEUE_FLUSH);
+            }
+        });
+        container.addView(seekVol);
 
-        final EditText etSwalayan = new EditText(this);
-        etSwalayan.setText(swalayanName);
-        etSwalayan.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        container.addView(etSwalayan);
+        final TextView lblRate = new TextView(this);
+        lblRate.setText(formatRateLabel(tempRate[0]));
+        lblRate.setPadding(0, dp(12), 0, dp(4));
+        container.addView(lblRate);
 
-        TextView lblShowroom = new TextView(this);
-        lblShowroom.setText("Nama Showroom Motor:");
-        lblShowroom.setPadding(0, dp(10), 0, 0);
-        container.addView(lblShowroom);
+        final SeekBar seekRate = new SeekBar(this);
+        seekRate.setMax(MAX_TTS_RATE - MIN_TTS_RATE);
+        seekRate.setProgress(tempRate[0] - MIN_TTS_RATE);
+        seekRate.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                tempRate[0] = MIN_TTS_RATE + progress;
+                lblRate.setText(formatRateLabel(tempRate[0]));
+            }
 
-        final EditText etShowroom = new EditText(this);
-        etShowroom.setText(showroomName);
-        etShowroom.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        container.addView(etShowroom);
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
 
-        TextView lblStore = new TextView(this);
-        lblStore.setText("Nama Toko Serbaguna:");
-        lblStore.setPadding(0, dp(10), 0, 0);
-        container.addView(lblStore);
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                speakWithSettings("Tes kecepatan bicara " + formatSpeedMultiplier(tempRate[0]), tempVolume[0], tempRate[0], TextToSpeech.QUEUE_FLUSH);
+            }
+        });
+        container.addView(seekRate);
 
-        final EditText etStore = new EditText(this);
-        etStore.setText(generalStoreName);
-        etStore.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        container.addView(etStore);
+        scroll.addView(container);
 
-        final TextView lblVol = new T
+        settingsDialog = new AlertDialog.Builder(this)
+                .setTitle("Pengaturan OS_Ojek Surabaya & Sidoarjo")
+                .setView(scroll)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    settingsDialog = null;
+                    String newName = etName.getText().toString().trim();
+                    String newHome = etHome.getText().toString().trim();
+                    String newSwalayan = etSwalayan.getText().toString().trim();
+                    String newShowroom = etShowroom.getText().toString().trim();
+                    String newStore = etStore.getText().toString().trim();
+
+                    if (!newName.isEmpty()) driverName = newName;
+                    if (!newHome.isEmpty()) homeAddress = newHome;
+                    if (!newSwalayan.isEmpty()) swalayanName = newSwalayan;
+                    if (!newShowroom.isEmpty()) showroomName = newShowroom;
+                    if (!newStore.isEmpty()) generalStoreName = newStore;
+
+                    ttsVolumePercent = tempVolume[0];
+                    ttsRatePercent = tempRate[0];
+                    if (ttsReady && tts != null) {
+                        tts.setSpeechRate(ttsRatePercent / 100f);
+                    }
+                    initToneGenerator();
+                    saveState();
+                    refreshUI();
+                    speak("Pengaturan disimpan.");
+                })
+                .setNegativeButton("Batal", (dialog, which) -> settingsDialog = null)
+                .create();
+        settingsDialog.show();
+    }
+
+    private String formatRateLabel(int ratePercent) {
+        String mode = ratePercent < 90 ? "Pelan" : (ratePercent > 110 ? "Cepat" : "Normal");
+        return "Kecepatan TTS: " + mode + " (" + formatSpeedMultiplier(ratePercent) + ")";
+    }
+
+    private String formatSpeedMultiplier(int ratePercent) {
+        return String.format(Locale.US, "%.1fx", ratePercent / 100f);
+    }
+
+    private String formatLiters(double liters) {
+        return String.format(Locale.US, "%.1f L", liters);
+    }
+
+    private void refreshUI() {
+        int level = getDriverLevel();
+        Motorcycle motor = getActiveMotor();
+
+        tvHeader.setText("OS_Ojek Surabaya & Sidoarjo");
+        btnBackpack.setText("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")");
+        btnBasket.setText("Keranjang Rumah (" + basketItems.size() + "/" + basketCapacity + ")");
+        btnSwalayan.setText(swalayanName + " (Belanja)");
+        btnTokoSerbaguna.setText(generalStoreName + " (Belanja)");
+        btnShowroom.setText(showroomName + " (Beli & Jual)");
+
+        String stats = "Driver: " + driverName + " | Lv." + level + " (" + completedTrips + " trip, next " + getNextLevelInfo() + ")\n"
+                + "Motor: " + motor.name + " (" + motor.cc + " cc, " + motor.maxSpeedKmh + " km/j)\n"
+                + "Tas Ransel: " + backpackItems.size() + "/" + backpackCapacity
+                + " | Keranjang: " + basketItems.size() + "/" + basketCapacity
+                + " | Kulkas: " + (hasFridge() ? fridgeItems.size() + " brg" : "Belum punya") + "\n"
+                + "BBM: " + formatLiters(fuelLiters) + " / " + formatLiters(motor.tankLiters) + "\n"
+                + "Rumah: " + homeAddress + " (Tikar"
+                + (hasKitchenGear() ? " + Dapur" : "")
+                + (hasBathGear() ? " + Mandi" : "")
+                + (getElectronicsCount() > 0 ? " + " + getElectronicsCount() + " Elektronik" : "") + ")\n"
+                + "Tabungan: " + formatRupiah(savingsBalance) + " | " + swalayanName + ": " + groceryCount + " | " + generalStoreName + ": " + generalStoreCount + "\n"
+                + "TTS: Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent) + "\n"
+                + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%";
+        tvStats.setText(stats);
+
+        if (activeTrip == null) {
+            tvTripStatus.setText("Status: Menunggu penumpang (" + serviceAreas.size() + " wilayah Surabaya & Sidoarjo).");
+            btnPickPassenger.setEnabled(true);
+        } else {
+            String jamLabel = activeTrip.trafficJam
+                    ? "\nLalin: MACET (Bonus +" + formatRupiah(activeTrip.jamBonus) + ")"
+                    : "\nLalin: Lancar";
+            tvTripStatus.setText("Status: Meluncur (otomatis turun & bayar)\n"
+                    + "Jemput: " + activeTrip.pickupStreet + " (" + activeTrip.pickupArea + ")\n"
+                    + "Tujuan: " + activeTrip.dropoffStreet + " (" + activeTrip.dropoffArea + ")\n"
+                    + "Tarif: " + formatRupiah(activeTrip.fare) + jamLabel
+                    + "\nEstimasi tiba: " + activeTrip.remainingSeconds + " detik");
+            btnPickPassenger.setEnabled(false);
+        }
+
+        boolean canCare = activeTrip == null;
+        btnEmergencyGig.setEnabled(canCare);
+        btnBackpack.setEnabled(true);
+        btnBasket.setEnabled(canCare);
+        btnSwalayan.setEnabled(canCare && savingsBalance >= 3_500L);
+        btnTokoSerbaguna.setEnabled(canCare && savingsBalance >= 25_000L);
+        btnShowroom.setEnabled(canCare);
+        btnSpbu.setEnabled(canCare && fuelLiters < motor.tankLiters - 0.05 && savingsBalance >= PRICE_PERTALITE_PER_LITER);
+        btnGoHome.setEnabled(canCare);
+        btnDateLove.setEnabled(canCare && savingsBalance >= COST_LOVE);
+        btnSettings.setEnabled(canCare);
+    }
+
+    private void notifyUser(String message, int toneType) {
+        playTone(toneType);
+        toast(message);
+        speak(message);
+    }
+
+    private String formatRupiah(long amount) {
+        return rupiahFormat.format(amount);
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onDestroy() {
+        saveState();
+        sfxHandler.removeCallbacksAndMessages(null);
+        cancelClockUpdates();
+        cancelAutoTripSimulation();
+        dismissDialogSafely(backpackDialog);
+        backpackDialog = null;
+        dismissDialogSafely(basketDialog);
+        basketDialog = null;
+        dismissDialogSafely(swalayanDialog);
+        swalayanDialog = null;
+        dismissDialogSafely(generalStoreDialog);
+        generalStoreDialog = null;
+        dismissDialogSafely(showroomDialog);
+        showroomDialog = null;
+        dismissDialogSafely(spbuDialog);
+        spbuDialog = null;
+        dismissDialogSafely(homeDialog);
+        homeDialog = null;
+        dismissDialogSafely(settingsDialog);
+        settingsDialog = null;
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
+        if (toneGen != null) {
+            toneGen.release();
+            toneGen = null;
+        }
+        super.onDestroy();
+    }
+}
