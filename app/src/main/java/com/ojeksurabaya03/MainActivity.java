@@ -1,4 +1,4 @@
-package com.ojeksurabaya02;
+package com.ojeksurabaya03;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -22,6 +22,7 @@ import android.widget.Toast;
 
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Random;
@@ -64,11 +65,50 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private final double maxFuel = 5.0;   // Maksimal tangki 5 liter
     private final int fuelPricePerLiter = 10000; // Rp10.000 per liter
 
-    // Daftar Wilayah & Jarak
-    private final String[] locations = {
-            "Surabaya Pusat", "Surabaya Timur", "Surabaya Selatan",
-            "Sidoarjo Kota", "Waru Sidoarjo", "Krian Sidoarjo",
-            "Mojokerto Kota", "Mojosari Mojokerto"
+    // Model titik lokasi detail (zona: 0 = Surabaya, 1 = Sidoarjo, 2 = Mojokerto)
+    private static class LocationPoint {
+        final String name;
+        final int zone;
+        final int posKm; // Posisi relatif sepanjang koridor utara-selatan-barat
+
+        LocationPoint(String name, int zone, int posKm) {
+            this.name = name;
+            this.zone = zone;
+            this.posKm = posKm;
+        }
+    }
+
+    private final LocationPoint[] locations = {
+            // Surabaya (Zona 0)
+            new LocationPoint("Stasiun Gubeng, Surabaya", 0, 8),
+            new LocationPoint("Stasiun Pasar Turi, Surabaya", 0, 6),
+            new LocationPoint("Terminal Bungurasih (Purabaya), Surabaya", 0, 20),
+            new LocationPoint("Tunjungan Plaza, Surabaya Pusat", 0, 9),
+            new LocationPoint("Royal Plaza, Surabaya Selatan", 0, 15),
+            new LocationPoint("Kebun Binatang Surabaya, Wonokromo", 0, 14),
+            new LocationPoint("RSUD Dr. Soetomo, Surabaya Timur", 0, 10),
+            new LocationPoint("Kampus ITS Sukolilo, Surabaya Timur", 0, 12),
+            new LocationPoint("Kampus Unair C, Mulyorejo Surabaya", 0, 7),
+            new LocationPoint("Pelabuhan Tanjung Perak, Surabaya Utara", 0, 0),
+
+            // Sidoarjo (Zona 1)
+            new LocationPoint("Alun-Alun Sidoarjo Kota", 1, 28),
+            new LocationPoint("Stasiun Sidoarjo Kota", 1, 29),
+            new LocationPoint("Terminal Larangan, Sidoarjo", 1, 31),
+            new LocationPoint("Lippo Plaza Sidoarjo", 1, 27),
+            new LocationPoint("Bundaran Waru / Cito, Sidoarjo", 1, 21),
+            new LocationPoint("Pasar Krian, Sidoarjo Barat", 1, 34),
+            new LocationPoint("RSUD Sidoarjo, Lingkar Timur", 1, 30),
+            new LocationPoint("Kawasan Industri Jabon, Sidoarjo", 1, 40),
+
+            // Mojokerto (Zona 2)
+            new LocationPoint("Alun-Alun Mojokerto Kota", 2, 52),
+            new LocationPoint("Stasiun Mojokerto Kota", 2, 51),
+            new LocationPoint("Terminal Kertajaya, Mojokerto", 2, 54),
+            new LocationPoint("Sunrise Mall, Prajuritkulon Mojokerto", 2, 50),
+            new LocationPoint("Situs Trowulan (Majapahit), Mojokerto", 2, 62),
+            new LocationPoint("RSUD Dr. Wahidin Sudiro Husodo, Mojokerto", 2, 53),
+            new LocationPoint("Terminal Mojosari, Mojokerto", 2, 46)
     };
 
     // Data Penumpang Acak
@@ -78,11 +118,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private final String[] femaleNames = {
             "Siti", "Dewi", "Ayu", "Rina", "Nadia", "Lestari", "Putri", "Mega"
     };
+    private final String[] maleTitles = {"Mas", "Bapak", "Kakek"};
+    private final String[] femaleTitles = {"Mbak", "Ibu", "Nenek"};
     private final String[] jobs = {
             "Mahasiswa", "Pegawai Kantoran", "Pedagang Pasar", "Guru",
-            "Perawat", "Teknisi", "Barista", "Karyawan Pabrik"
+            "Perawat", "Teknisi", "Barista", "Karyawan Pabrik", "Pensiunan"
     };
 
+    private String passengerTitle = "";
     private String passengerName = "";
     private String passengerGender = "";
     private String passengerJob = "";
@@ -168,13 +211,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         topBarParams.setMargins(0, 0, 0, 24);
         topBar.setLayoutParams(topBarParams);
 
-        // KIRI: Waktu & Tanggal
+        // KIRI: Hari, Tanggal, Waktu & Suasana
         tvClock = new TextView(this);
         tvClock.setTextColor(Color.parseColor("#00E676"));
-        tvClock.setTextSize(12);
+        tvClock.setTextSize(11);
         tvClock.setTypeface(null, Typeface.BOLD);
         tvClock.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        tvClock.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        tvClock.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
         topBar.addView(tvClock);
 
         // TENGAH: Status Tukang Ojek
@@ -182,7 +225,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         tvDriverStatus.setTextColor(Color.WHITE);
         tvDriverStatus.setTextSize(12);
         tvDriverStatus.setGravity(Gravity.CENTER);
-        tvDriverStatus.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.8f));
+        tvDriverStatus.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.7f));
         topBar.addView(tvDriverStatus);
 
         // KANAN: Jenis Motor & BBM
@@ -426,14 +469,37 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // JAM & TANGGAL OTOMATIS
+    // HARI, TANGGAL, JAM & SUASANA OTOMATIS
     // ==========================================
+    private String getAtmosphereByHour(int hour) {
+        if (hour >= 4 && hour < 11) {
+            return "Pagi Cerah";
+        } else if (hour >= 11 && hour < 15) {
+            return "Siang Terik";
+        } else if (hour >= 15 && hour < 18) {
+            return "Sore Teduh";
+        } else {
+            return "Malam Tenang";
+        }
+    }
+
     private void startClock() {
         clockRunnable = new Runnable() {
             @Override
             public void run() {
-                SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy\nHH:mm:ss", new Locale("id", "ID"));
-                tvClock.setText(sdf.format(new Date()));
+                Locale idLocale = new Locale("id", "ID");
+                Date now = new Date();
+                Calendar cal = Calendar.getInstance(idLocale);
+                cal.setTime(now);
+                int hour = cal.get(Calendar.HOUR_OF_DAY);
+
+                SimpleDateFormat dayDateFormat = new SimpleDateFormat("EEEE, dd/MM/yyyy", idLocale);
+                SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss", idLocale);
+                String atmosphere = getAtmosphereByHour(hour);
+
+                tvClock.setText(dayDateFormat.format(now) +
+                        "\n" + timeFormat.format(now) +
+                        "\nSuasana: " + atmosphere);
                 handler.postDelayed(this, 1000);
             }
         };
@@ -465,12 +531,18 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         boolean isMale = random.nextBoolean();
         if (isMale) {
             passengerGender = "Laki-laki";
+            passengerTitle = maleTitles[random.nextInt(maleTitles.length)];
             passengerName = maleNames[random.nextInt(maleNames.length)];
         } else {
             passengerGender = "Perempuan";
+            passengerTitle = femaleTitles[random.nextInt(femaleTitles.length)];
             passengerName = femaleNames[random.nextInt(femaleNames.length)];
         }
         passengerJob = jobs[random.nextInt(jobs.length)];
+    }
+
+    private String getPassengerFullLabel() {
+        return passengerTitle + " " + passengerName;
     }
 
     private void findPassenger() {
@@ -495,29 +567,28 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             destIdx = random.nextInt(locations.length);
         } while (destIdx == originIdx);
 
-        origin = locations[originIdx];
-        destination = locations[destIdx];
+        LocationPoint originPoint = locations[originIdx];
+        LocationPoint destPoint = locations[destIdx];
 
-        int zoneDiff = Math.abs((originIdx / 3) - (destIdx / 3));
-        if (zoneDiff == 0) {
-            distanceKm = 3 + random.nextInt(7); // Dekat: 3 - 9 km
-        } else if (zoneDiff == 1) {
-            distanceKm = 15 + random.nextInt(15); // Menengah: 15 - 29 km
-        } else {
-            distanceKm = 35 + random.nextInt(20); // Jauh: 35 - 54 km
-        }
+        origin = originPoint.name;
+        destination = destPoint.name;
+
+        int baseDiff = Math.abs(originPoint.posKm - destPoint.posKm);
+        int extraJitter = random.nextInt(5);
+        distanceKm = Math.max(3, baseDiff + extraJitter);
 
         currentFare = distanceKm * 2500;
         hasOrder = true;
 
-        String info = "Order Masuk!\nPenumpang: " + passengerName + " (" + passengerGender + ", " + passengerJob + ")" +
-                "\nDari: " + origin + "\nTujuan: " + destination +
+        String passengerLabel = getPassengerFullLabel();
+        String info = "Order Masuk!\nPenumpang: " + passengerLabel + " (" + passengerGender + ", " + passengerJob + ")" +
+                "\nJemput: " + origin + "\nTujuan: " + destination +
                 "\nJarak: " + distanceKm + " km\nTarif: " + formatRupiah(currentFare);
         tvOrderInfo.setText(info);
         btnStartRide.setEnabled(true);
 
-        speakAndLog("Orderan baru masuk! Penumpang bernama " + passengerName + ", jenis kelamin " + passengerGender +
-                ", pekerjaan " + passengerJob + ". Berangkat dari " + origin + " menuju " + destination +
+        speakAndLog("Orderan baru masuk! Penumpang " + passengerLabel + ", jenis kelamin " + passengerGender +
+                ", pekerjaan " + passengerJob + ". Jemput di " + origin + " menuju " + destination +
                 ". Jarak " + distanceKm + " kilometer, ongkos " + currentFare + " rupiah.");
     }
 
@@ -541,7 +612,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnSpbu.setEnabled(false);
         btnSettings.setEnabled(false);
 
-        speakAndLog("Mengantar " + passengerName + " dari " + origin + " menuju " + destination + ". Hati-hati di jalan.");
+        String passengerLabel = getPassengerFullLabel();
+        speakAndLog("Mengantar " + passengerLabel + " dari " + origin + " menuju " + destination + ". Hati-hati di jalan.");
 
         rideRunnable = new Runnable() {
             @Override
@@ -553,7 +625,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 fuelLiters -= (step / 45.0);
                 if (fuelLiters < 0) fuelLiters = 0;
 
-                tvOrderInfo.setText("Mengantar " + passengerName + " (" + passengerJob + ") ke " + destination +
+                tvOrderInfo.setText("Mengantar " + passengerLabel + " (" + passengerJob + ") ke " + destination +
                         "\nProgres: " + progressKm + " / " + distanceKm + " km");
                 updateStatusUI();
 
@@ -577,7 +649,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         updateStatusUI();
 
-        String finishMsg = "Sampai di " + destination + "! " + passengerName + " turun sendiri dan langsung membayar otomatis sebesar " +
+        String passengerLabel = getPassengerFullLabel();
+        String finishMsg = "Sampai di " + destination + "! " + passengerLabel + " turun sendiri dan langsung membayar otomatis sebesar " +
                 formatRupiah(currentFare) + ". Saldo Anda sekarang " + formatRupiah(saldo) + ".";
         tvOrderInfo.setText("Perjalanan Selesai!\n" + finishMsg);
 
