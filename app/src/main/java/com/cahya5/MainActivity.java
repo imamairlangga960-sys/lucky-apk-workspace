@@ -1,4 +1,4 @@
-package com.cahya4;
+package com.cahya5;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -57,6 +57,10 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_HUNGER = "hunger";
     private static final String KEY_THIRST = "thirst";
     private static final String KEY_LOVE = "love";
+    private static final String KEY_PARTNER_NAME = "partner_name";
+    private static final String KEY_PARTNER_STATUS = "partner_status";
+    private static final String KEY_TRIPS_SINCE_VISIT = "trips_since_visit";
+    private static final String KEY_BATH_USES = "bath_uses_left";
     private static final String KEY_TRIPS = "completed_trips";
     private static final String KEY_MOTOR_ID = "active_motor_id";
     private static final String KEY_FUEL_LITERS = "fuel_liters";
@@ -69,6 +73,11 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_BASKET_STORE_COUNT = "basket_store_count";
     private static final String KEY_BASKET_CAP = "basket_capacity";
     private static final String KEY_FRIDGE_COUNT = "fridge_count";
+
+    private static final String KEY_ROOM_KITCHEN_COUNT = "room_kitchen_count";
+    private static final String KEY_ROOM_BEDROOM_COUNT = "room_bedroom_count";
+    private static final String KEY_ROOM_TV_COUNT = "room_tv_count";
+    private static final String KEY_ROOM_BATH_COUNT = "room_bath_count";
 
     private static final String TTS_MODE_DEFAULT = "default";
     private static final String TTS_MODE_SYSTEM = "system";
@@ -94,6 +103,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String STARTER_MOTOR_ID = "honda_grand";
     private static final int DEFAULT_CAPACITY = 10;
     private static final int MAX_CAPACITY = 100;
+    private static final int MIN_LOVE_RELATIONSHIP = 25;
+    private static final int MAX_LOVE_RELATIONSHIP = 1000;
+    private static final int BATH_MAX_USES_PER_ITEM = 10;
 
     private static final int MAX_TTS_VOLUME = 200;
     private static final int MIN_TTS_RATE = 50;
@@ -176,16 +188,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static class Trip {
-        final String passengerProfile, pickupArea, pickupStreet, dropoffArea, dropoffStreet;
+        final String passengerName, passengerGender, passengerProfile;
+        final String pickupArea, pickupStreet, dropoffArea, dropoffStreet;
         final long fare, jamBonus;
         final int distanceCost, durationSeconds;
         final double fuelCostLiters;
-        final boolean trafficJam;
+        final boolean trafficJam, femalePassenger;
         int remainingSeconds;
 
-        Trip(String passengerProfile, String pickupArea, String pickupStreet,
+        Trip(String passengerName, String passengerGender, boolean femalePassenger,
+             String passengerProfile, String pickupArea, String pickupStreet,
              String dropoffArea, String dropoffStreet, long fare, int distanceCost,
              double fuelCostLiters, boolean trafficJam, long jamBonus, int durationSeconds) {
+            this.passengerName = passengerName;
+            this.passengerGender = passengerGender;
+            this.femalePassenger = femalePassenger;
             this.passengerProfile = passengerProfile;
             this.pickupArea = pickupArea;
             this.pickupStreet = pickupStreet;
@@ -232,6 +249,11 @@ public class MainActivity extends AppCompatActivity {
     private Runnable clockRunnable;
 
     private String driverName, homeAddress, swalayanName, showroomName, generalStoreName, warungName;
+    private String partnerName = "";
+    private String partnerStatus = ""; // "", "Pacar", atau "Istri"
+    private int tripsSinceVisit = 0;
+    private int bathUsesLeft = 0;
+
     private long savingsBalance;
     private int ttsVolumePercent, ttsRatePercent;
     private String ttsSpeechMode;
@@ -257,6 +279,11 @@ public class MainActivity extends AppCompatActivity {
     private final List<String> basketItems = new ArrayList<>();
     private final List<String> basketStoreItems = new ArrayList<>();
     private final List<String> fridgeItems = new ArrayList<>();
+
+    private final List<String> roomKitchenItems = new ArrayList<>();
+    private final List<String> roomBedroomItems = new ArrayList<>();
+    private final List<String> roomTvItems = new ArrayList<>();
+    private final List<String> roomBathItems = new ArrayList<>();
 
     private final Random random = new Random();
     private final Locale localeId = Locale.forLanguageTag("id-ID");
@@ -351,7 +378,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void initWarungItems() {
         warungItems.clear();
-        // Makanan khas Jawa Timur
         warungItems.add(new GroceryItem("w_rawon", "Rawon Surabaya", CAT_WARUNG_MAKANAN, 22_000L, 18, 36, 8));
         warungItems.add(new GroceryItem("w_rujak_cingur", "Rujak Cingur", CAT_WARUNG_MAKANAN, 20_000L, 14, 30, 6));
         warungItems.add(new GroceryItem("w_lontong_balap", "Lontong Balap", CAT_WARUNG_MAKANAN, 16_000L, 12, 28, 6));
@@ -369,7 +395,6 @@ public class MainActivity extends AppCompatActivity {
         warungItems.add(new GroceryItem("w_penyetan", "Ayam Penyet Sambel Terasi", CAT_WARUNG_MAKANAN, 21_000L, 17, 34, 4));
         warungItems.add(new GroceryItem("w_tahu_campur", "Tahu Campur Lamongan", CAT_WARUNG_MAKANAN, 19_000L, 15, 32, 8));
 
-        // Minuman khas Jawa Timur
         warungItems.add(new GroceryItem("w_es_sinom", "Es Sinom Surabaya", CAT_WARUNG_MINUMAN, 6_000L, 10, 4, 28));
         warungItems.add(new GroceryItem("w_es_dawet_jabung", "Es Dawet Jabung Ponorogo", CAT_WARUNG_MINUMAN, 8_000L, 8, 10, 26));
         warungItems.add(new GroceryItem("w_es_dawet", "Es Dawet", CAT_WARUNG_MINUMAN, 7_500L, 8, 9, 25));
@@ -397,6 +422,18 @@ public class MainActivity extends AppCompatActivity {
         swalayanItems.add(new GroceryItem("beras", "Beras (5 kg)", CAT_SWALAYAN_DAPUR, 74_500L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("kecap", "Kecap Manis", CAT_SWALAYAN_DAPUR, 15_000L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("telur", "Telur Ayam (1 kg)", CAT_SWALAYAN_DAPUR, 28_000L, 0, 0, 0));
+        swalayanItems.add(new GroceryItem("bawang_merah", "Bawang Merah / Brambang (500g)", CAT_SWALAYAN_DAPUR, 16_000L, 2, 4, 0));
+        swalayanItems.add(new GroceryItem("bawang_putih", "Bawang Putih (500g)", CAT_SWALAYAN_DAPUR, 15_000L, 2, 4, 0));
+        swalayanItems.add(new GroceryItem("sayur_bayam", "Sayur Mayur: Bayam Segar", CAT_SWALAYAN_DAPUR, 5_000L, 4, 10, 4));
+        swalayanItems.add(new GroceryItem("sayur_kangkung", "Sayur Mayur: Kangkung Segar", CAT_SWALAYAN_DAPUR, 5_000L, 4, 10, 4));
+        swalayanItems.add(new GroceryItem("sayur_wortel", "Sayur Mayur: Wortel (500g)", CAT_SWALAYAN_DAPUR, 8_000L, 4, 12, 2));
+        swalayanItems.add(new GroceryItem("sayur_sawi", "Sayur Mayur: Sawi Hijau", CAT_SWALAYAN_DAPUR, 6_000L, 4, 10, 4));
+        swalayanItems.add(new GroceryItem("ikan_lele_mentah", "Ikan Mentah: Lele (1 kg)", CAT_SWALAYAN_DAPUR, 26_000L, 10, 26, 0));
+        swalayanItems.add(new GroceryItem("ikan_bandeng_mentah", "Ikan Mentah: Bandeng (1 kg)", CAT_SWALAYAN_DAPUR, 32_000L, 12, 28, 0));
+        swalayanItems.add(new GroceryItem("ikan_nila_mentah", "Ikan Mentah: Nila (1 kg)", CAT_SWALAYAN_DAPUR, 34_000L, 12, 28, 0));
+        swalayanItems.add(new GroceryItem("ikan_tuna_mentah", "Ikan Mentah: Tuna (500g)", CAT_SWALAYAN_DAPUR, 38_000L, 14, 30, 0));
+        swalayanItems.add(new GroceryItem("daging_sapi_mentah", "Daging Sapi Mentah (500g)", CAT_SWALAYAN_DAPUR, 65_000L, 18, 38, 0));
+        swalayanItems.add(new GroceryItem("daging_kambing_mentah", "Daging Kambing Mentah (500g)", CAT_SWALAYAN_DAPUR, 62_000L, 18, 38, 0));
         swalayanItems.add(new GroceryItem("saus_tomat", "Saus Tomat", CAT_SWALAYAN_DAPUR, 10_500L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("saus_pedas", "Saus Pedas", CAT_SWALAYAN_DAPUR, 11_500L, 0, 0, 0));
         swalayanItems.add(new GroceryItem("mie_goreng", "Mie Goreng Instan", CAT_SWALAYAN_DAPUR, 3_500L, 4, 15, 0));
@@ -566,6 +603,11 @@ public class MainActivity extends AppCompatActivity {
         showroomName = prefs.getString(KEY_SHOWROOM_NAME, "Showroom Motor");
         generalStoreName = prefs.getString(KEY_TOKO_NAME, "Toko Serbaguna Berkah Jaya");
         warungName = prefs.getString(KEY_WARUNG_NAME, "Warung Sederhana Jawa Timur");
+        partnerName = prefs.getString(KEY_PARTNER_NAME, "");
+        partnerStatus = prefs.getString(KEY_PARTNER_STATUS, "");
+        tripsSinceVisit = Math.max(0, prefs.getInt(KEY_TRIPS_SINCE_VISIT, 0));
+        bathUsesLeft = Math.max(0, prefs.getInt(KEY_BATH_USES, 0));
+
         savingsBalance = Math.max(0L, prefs.getLong(KEY_BALANCE, INITIAL_BALANCE));
         ttsVolumePercent = clampVolume(prefs.getInt(KEY_TTS_VOL, 100));
         ttsRatePercent = clampRate(prefs.getInt(KEY_TTS_RATE, 100));
@@ -575,7 +617,7 @@ public class MainActivity extends AppCompatActivity {
         stamina = clamp(prefs.getInt(KEY_STAMINA, 90));
         hunger = clamp(prefs.getInt(KEY_HUNGER, 85));
         thirst = clamp(prefs.getInt(KEY_THIRST, 85));
-        love = clamp(prefs.getInt(KEY_LOVE, 75));
+        love = clampLove(prefs.getInt(KEY_LOVE, 75));
         completedTrips = Math.max(0, prefs.getInt(KEY_TRIPS, 0));
         groceryCount = Math.max(0, prefs.getInt(KEY_GROCERIES, 0));
         generalStoreCount = Math.max(0, prefs.getInt(KEY_STORE_COUNT, 0));
@@ -605,11 +647,21 @@ public class MainActivity extends AppCompatActivity {
         loadGrocerySlotList(KEY_BASKET_COUNT, "basket_", basketCapacity, basketItems);
         loadStoreSlotList(KEY_BASKET_STORE_COUNT, "basket_store_", basketCapacity, basketStoreItems);
         loadGrocerySlotList(KEY_FRIDGE_COUNT, "fridge_", Integer.MAX_VALUE, fridgeItems);
+
+        loadStringList(KEY_ROOM_KITCHEN_COUNT, "rk_", roomKitchenItems);
+        loadStringList(KEY_ROOM_BEDROOM_COUNT, "rb_", roomBedroomItems);
+        loadStringList(KEY_ROOM_TV_COUNT, "rtv_", roomTvItems);
+        loadStringList(KEY_ROOM_BATH_COUNT, "rbath_", roomBathItems);
     }
 
     private void saveState() {
         if (prefs == null) return;
         int prevFridge = prefs.getInt(KEY_FRIDGE_COUNT, 0);
+        int prevRk = prefs.getInt(KEY_ROOM_KITCHEN_COUNT, 0);
+        int prevRb = prefs.getInt(KEY_ROOM_BEDROOM_COUNT, 0);
+        int prevRtv = prefs.getInt(KEY_ROOM_TV_COUNT, 0);
+        int prevRbath = prefs.getInt(KEY_ROOM_BATH_COUNT, 0);
+
         SharedPreferences.Editor editor = prefs.edit()
                 .putString(KEY_NAME, driverName)
                 .putString(KEY_HOME, homeAddress)
@@ -617,6 +669,10 @@ public class MainActivity extends AppCompatActivity {
                 .putString(KEY_SHOWROOM_NAME, showroomName)
                 .putString(KEY_TOKO_NAME, generalStoreName)
                 .putString(KEY_WARUNG_NAME, warungName)
+                .putString(KEY_PARTNER_NAME, partnerName)
+                .putString(KEY_PARTNER_STATUS, partnerStatus)
+                .putInt(KEY_TRIPS_SINCE_VISIT, tripsSinceVisit)
+                .putInt(KEY_BATH_USES, bathUsesLeft)
                 .putLong(KEY_BALANCE, Math.max(0L, savingsBalance))
                 .putInt(KEY_TTS_VOL, clampVolume(ttsVolumePercent))
                 .putInt(KEY_TTS_RATE, clampRate(ttsRatePercent))
@@ -624,7 +680,7 @@ public class MainActivity extends AppCompatActivity {
                 .putInt(KEY_STAMINA, clamp(stamina))
                 .putInt(KEY_HUNGER, clamp(hunger))
                 .putInt(KEY_THIRST, clamp(thirst))
-                .putInt(KEY_LOVE, clamp(love))
+                .putInt(KEY_LOVE, clampLove(love))
                 .putInt(KEY_TRIPS, Math.max(0, completedTrips))
                 .putInt(KEY_GROCERIES, Math.max(0, groceryCount))
                 .putInt(KEY_STORE_COUNT, Math.max(0, generalStoreCount))
@@ -648,7 +704,21 @@ public class MainActivity extends AppCompatActivity {
         saveSlotList(editor, KEY_BASKET_COUNT, "basket_", basketItems, basketCapacity, MAX_CAPACITY);
         saveSlotList(editor, KEY_BASKET_STORE_COUNT, "basket_store_", basketStoreItems, basketCapacity, MAX_CAPACITY);
         saveSlotList(editor, KEY_FRIDGE_COUNT, "fridge_", fridgeItems, fridgeItems.size(), prevFridge);
+
+        saveSlotList(editor, KEY_ROOM_KITCHEN_COUNT, "rk_", roomKitchenItems, roomKitchenItems.size(), prevRk);
+        saveSlotList(editor, KEY_ROOM_BEDROOM_COUNT, "rb_", roomBedroomItems, roomBedroomItems.size(), prevRb);
+        saveSlotList(editor, KEY_ROOM_TV_COUNT, "rtv_", roomTvItems, roomTvItems.size(), prevRtv);
+        saveSlotList(editor, KEY_ROOM_BATH_COUNT, "rbath_", roomBathItems, roomBathItems.size(), prevRbath);
         editor.apply();
+    }
+
+    private void loadStringList(String countKey, String prefix, List<String> target) {
+        target.clear();
+        int count = Math.max(0, prefs.getInt(countKey, 0));
+        for (int i = 0; i < count; i++) {
+            String id = prefs.getString(prefix + i, null);
+            if (id != null) target.add(id);
+        }
     }
 
     private void loadGrocerySlotList(String countKey, String prefix, int maxAllowed, List<String> target) {
@@ -816,9 +886,10 @@ public class MainActivity extends AppCompatActivity {
     private void announcePayment(String message, boolean queued, boolean motorBuy) {
         if (motorBuy) playMotorBuySfx();
         else playPurchaseSfx();
-        toast(message);
-        if (queued) speakQueued(message);
-        else speak(message);
+        String fullMessage = message + " Saldo terakhir " + formatRupiah(savingsBalance) + ".";
+        toast(fullMessage);
+        if (queued) speakQueued(fullMessage);
+        else speak(fullMessage);
     }
 
     private void notifyUser(String message, int toneType) {
@@ -861,7 +932,11 @@ public class MainActivity extends AppCompatActivity {
         tvBalance.setTypeface(Typeface.DEFAULT_BOLD);
         tvBalance.setGravity(Gravity.CENTER);
         tvBalance.setOnLongClickListener(v -> {
+            String rel = hasPartner()
+                    ? ", " + partnerStatus + " " + partnerName
+                    : ", status lajang";
             speak("Saldo " + driverName + " " + formatRupiah(savingsBalance)
+                    + rel
                     + ", alamat rumah " + homeAddress
                     + ", stamina " + stamina + " persen"
                     + ", lapar " + hunger + " persen"
@@ -921,11 +996,11 @@ public class MainActivity extends AppCompatActivity {
         btnSpbu.setOnClickListener(v -> openSpbuDialog());
         root.addView(btnSpbu);
 
-        btnGoHome = createActionButton("Pulang ke Rumah (4 Ruangan)", "#6A1B9A");
+        btnGoHome = createActionButton("Pulang ke Rumah (5 Ruangan)", "#6A1B9A");
         btnGoHome.setOnClickListener(v -> goHome());
         root.addView(btnGoHome);
 
-        btnDateLove = createActionButton("Quality Time (-Rp25rb)", "#AD1457");
+        btnDateLove = createActionButton("Kunjungi Pacar / Istri (-Rp25rb)", "#AD1457");
         btnDateLove.setOnClickListener(v -> boostLove());
         root.addView(btnDateLove);
 
@@ -1012,10 +1087,14 @@ public class MainActivity extends AppCompatActivity {
         if (activeTrip == null) {
             speak("Belum ada penumpang aktif. Siap mengambil order di Surabaya dan Sidoarjo.");
         } else {
-            speak("Sedang mengantar " + activeTrip.passengerProfile + " ke "
-                    + activeTrip.dropoffStreet + ", " + activeTrip.dropoffArea
+            speak("Sedang mengantar " + activeTrip.passengerName + ", " + activeTrip.passengerGender
+                    + ", ke " + activeTrip.dropoffStreet + ", " + activeTrip.dropoffArea
                     + ". Sisa " + activeTrip.remainingSeconds + " detik.");
         }
+    }
+
+    private boolean hasPartner() {
+        return partnerStatus != null && !partnerStatus.isEmpty() && partnerName != null && !partnerName.isEmpty();
     }
 
     private void refreshUI() {
@@ -1023,17 +1102,27 @@ public class MainActivity extends AppCompatActivity {
         Motorcycle motor = getActiveMotor();
 
         tvHeader.setText("OS_Ojek Surabaya & Sidoarjo");
+
+        String partnerLine = hasPartner()
+                ? "\nStatus " + partnerStatus + ": " + partnerName + " (Cinta: " + love + "%)"
+                : "\nStatus Cinta: Lajang (" + love + "%)";
+
         tvBalance.setText(
                 "Saldo Tukang Ojek: " + formatRupiah(savingsBalance)
+                        + partnerLine
                         + "\nAlamat Rumah: " + homeAddress
-                        + "\nStamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%"
+                        + "\nStamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "%"
         );
+
         btnBackpack.setText("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")");
         btnBasket.setText("Keranjang Rumah (" + getTotalBasketCount() + "/" + basketCapacity + ")");
         btnWarung.setText(warungName + " (Makan & Minum Jatim)");
         btnSwalayan.setText(swalayanName + " (Pilih Kategori)");
         btnTokoSerbaguna.setText(generalStoreName + " (Pilih Kategori)");
         btnShowroom.setText(showroomName + " (Merek Motor)");
+        btnDateLove.setText(hasPartner()
+                ? "Kunjungi " + partnerStatus + " " + partnerName + " (-Rp25rb)"
+                : "Quality Time (-Rp25rb)");
 
         String modeLabel = TTS_MODE_SYSTEM.equals(ttsSpeechMode) ? "Sistem HP" : "Default";
         tvStats.setText(
@@ -1054,7 +1143,7 @@ public class MainActivity extends AppCompatActivity {
             String jamLabel = activeTrip.trafficJam
                     ? "\nLalin: MACET (Bonus +" + formatRupiah(activeTrip.jamBonus) + ")"
                     : "\nLalin: Lancar";
-            tvTripStatus.setText("Status: Mengantar " + activeTrip.passengerProfile + "\n"
+            tvTripStatus.setText("Status: Mengantar " + activeTrip.passengerName + " (" + activeTrip.passengerGender + " - " + activeTrip.passengerProfile + ")\n"
                     + "Jemput: " + activeTrip.pickupStreet + " (" + activeTrip.pickupArea + ")\n"
                     + "Tujuan: " + activeTrip.dropoffStreet + " (" + activeTrip.dropoffArea + ")\n"
                     + "Tarif: " + formatRupiah(activeTrip.fare) + jamLabel
@@ -1077,18 +1166,36 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =========================================================================
-    // Logika Perjalanan & Penumpang
+    // Logika Perjalanan & Penumpang (Nama Dunia + Jenis Kelamin + Romansa)
     // =========================================================================
 
-    private String pickPassengerProfile() {
-        String[] profiles = {
-                "Anak sekolah SD", "Anak sekolah SMP", "Anak sekolah SMA",
-                "Mas mahasiswa kuliah", "Mbak mahasiswi kuliah",
-                "Ibu-ibu", "Bapak-bapak",
-                "Tentara berseragam", "Polisi berseragam", "Dokter", "Pejabat",
-                "Kakek-kakek", "Nenek-nenek"
+    private String pickFemaleName() {
+        String[] names = {
+                "Siti Aminah", "Dewi Lestari", "Ayu Tingting", "Nadia Putri", "Rina Kusuma",
+                "Maria Clara", "Sofia Alvarez", "Yuki Tanaka", "Sakura Sato", "Mei Ling",
+                "Aisha Khan", "Fatima Zahra", "Emma Watson", "Olivia Brown", "Chloe Martin",
+                "Elena Rossi", "Anastasia Petrov", "Priya Sharma", "Kim Jisoo", "Noor Hidayah"
         };
-        return profiles[random.nextInt(profiles.length)];
+        return names[random.nextInt(names.length)];
+    }
+
+    private String pickMaleName() {
+        String[] names = {
+                "Budi Santoso", "Agus Pratama", "Joko Widodo", "Rizky Ramadhan", "Hendra Wijaya",
+                "John Smith", "Michael Johnson", "Carlos Rivera", "Kenji Takahashi", "Wei Zhang",
+                "Muhammad Ali", "Omar Hassan", "Lucas Silva", "Matteo Conti", "Dmitri Ivanov",
+                "Arjun Patel", "Park Minho", "Daniel Kim", "David Miller", "Ahmad Fauzi"
+        };
+        return names[random.nextInt(names.length)];
+    }
+
+    private String pickPassengerProfile(boolean isFemale) {
+        if (isFemale) {
+            String[] fProfiles = {"Mahasiswi", "Pegawai Kantor", "Ibu Rumah Tangga", "Dokter", "Guru", "Turis"};
+            return fProfiles[random.nextInt(fProfiles.length)];
+        }
+        String[] mProfiles = {"Mahasiswa", "Pegawai Kantor", "Bapak-bapak", "Tentara", "Polisi", "Dokter", "Pejabat"};
+        return mProfiles[random.nextInt(mProfiles.length)];
     }
 
     private void pickPassenger() {
@@ -1106,7 +1213,11 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        String profile = pickPassengerProfile();
+        boolean isFemale = random.nextBoolean();
+        String pName = isFemale ? pickFemaleName() : pickMaleName();
+        String pGender = isFemale ? "Perempuan" : "Laki-laki";
+        String profile = pickPassengerProfile(isFemale);
+
         Area pickup = serviceAreas.get(random.nextInt(serviceAreas.size()));
         Area dropoff;
         do {
@@ -1132,14 +1243,15 @@ public class MainActivity extends AppCompatActivity {
         int durationSeconds = Math.max(3, (int) Math.round(baseSeconds * speedFactor));
 
         activeTrip = new Trip(
-                profile, pickupLabel, pickupStreet, dropoffLabel, dropoffStreet,
+                pName, pGender, isFemale, profile, pickupLabel, pickupStreet, dropoffLabel, dropoffStreet,
                 fare, cost, fuelCostLiters, jam, jamBonus, durationSeconds
         );
         refreshUI();
 
         String jamText = jam ? " Waspada macet di " + dropoffStreet + ", bonus tip 5 ribu rupiah." : "";
         String antarKotaText = crossRegion ? " Perjalanan lintas Surabaya Sidoarjo." : "";
-        notifyUser("Penumpang " + profile + " diambil di " + pickupStreet + ", " + pickupLabel
+        notifyUser("Penumpang bernama " + pName + ", jenis kelamin " + pGender + ", " + profile
+                + ", dijemput di " + pickupStreet + ", " + pickupLabel
                 + ", tujuan " + dropoffStreet + ", " + dropoffLabel
                 + ", tarif " + formatRupiah(fare) + "." + antarKotaText + jamText, ToneGenerator.TONE_PROP_ACK);
         startAutoTripSimulation();
@@ -1188,7 +1300,20 @@ public class MainActivity extends AppCompatActivity {
         hunger = clamp(hunger - (finishedTrip.distanceCost / 2 + 4));
         thirst = clamp(thirst - (finishedTrip.distanceCost / 2 + 6));
         fuelLiters = Math.max(0.0, fuelLiters - finishedTrip.fuelCostLiters);
-        love = clamp(love - 3);
+
+        // Kurangi persentase cinta otomatis bila lama tidak mengunjungi pacar/istri
+        String loveDecayMsg = "";
+        if (hasPartner()) {
+            tripsSinceVisit++;
+            if (tripsSinceVisit >= 3) {
+                int drop = 15;
+                love = Math.max(MIN_LOVE_RELATIONSHIP, love - drop);
+                loveDecayMsg = " Karena jarang mengunjungi " + partnerStatus + " " + partnerName
+                        + ", persentase cinta turun menjadi " + love + " persen.";
+            }
+        } else {
+            love = clampLove(love - 3);
+        }
 
         saveState();
         refreshUI();
@@ -1197,10 +1322,45 @@ public class MainActivity extends AppCompatActivity {
         String levelInfo = newLevel > oldLevel
                 ? " Selamat, naik ke level " + newLevel + "! Sekarang bisa beli motor baru di " + showroomName + "."
                 : "";
-        notifyUser(finishedTrip.passengerProfile + " sampai di " + finishedTrip.dropoffStreet + ", " + finishedTrip.dropoffArea
-                + ". Penumpang turun dan otomatis membayar " + formatRupiah(earned) + jamInfo
-                + " masuk ke tabungan. Saldo sekarang " + formatRupiah(savingsBalance) + "." + levelInfo,
+        notifyUser(finishedTrip.passengerName + ", " + finishedTrip.passengerGender
+                + ", sampai di " + finishedTrip.dropoffStreet + ", " + finishedTrip.dropoffArea
+                + ". Otomatis membayar " + formatRupiah(earned) + jamInfo
+                + " masuk ke tabungan. Saldo terakhir " + formatRupiah(savingsBalance) + "."
+                + loveDecayMsg + levelInfo,
                 ToneGenerator.TONE_PROP_BEEP2);
+
+        if (finishedTrip.femalePassenger && canShowDialog()) {
+            showMeetFemalePassengerDialog(finishedTrip.passengerName);
+        }
+    }
+
+    private void showMeetFemalePassengerDialog(String womanName) {
+        new AlertDialog.Builder(this)
+                .setTitle("Kenalan dengan " + womanName)
+                .setMessage(womanName + " (Perempuan) ramah dan nyaman mengobrol dengan " + driverName
+                        + ".\nIngin berkenalan lebih dekat?")
+                .setPositiveButton("Berpacaran", (d, w) -> {
+                    partnerName = womanName;
+                    partnerStatus = "Pacar";
+                    love = Math.max(MIN_LOVE_RELATIONSHIP, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(love, 50)));
+                    tripsSinceVisit = 0;
+                    saveState();
+                    refreshUI();
+                    notifyUser("Selamat! " + driverName + " resmi berpacaran dengan " + womanName
+                            + ". Persentase cinta sekarang " + love + " persen.", ToneGenerator.TONE_PROP_ACK);
+                })
+                .setNeutralButton("Menikah", (d, w) -> {
+                    partnerName = womanName;
+                    partnerStatus = "Istri";
+                    love = Math.max(100, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(love, 150)));
+                    tripsSinceVisit = 0;
+                    saveState();
+                    refreshUI();
+                    notifyUser("Selamat! " + driverName + " resmi menikah dengan " + womanName
+                            + ". Status sekarang Istri, persentase cinta " + love + " persen.", ToneGenerator.TONE_PROP_BEEP2);
+                })
+                .setNegativeButton("Cukup Teman", null)
+                .show();
     }
 
     private void doEmergencyGig() {
@@ -1222,7 +1382,7 @@ public class MainActivity extends AppCompatActivity {
         saveState();
         refreshUI();
         notifyUser("Selesai kerja serabutan. Dapat " + formatRupiah(EMERGENCY_GIG_PAY)
-                + ". Tabungan " + formatRupiah(savingsBalance) + ".", ToneGenerator.TONE_PROP_BEEP);
+                + ". Saldo terakhir " + formatRupiah(savingsBalance) + ".", ToneGenerator.TONE_PROP_BEEP);
     }
 
     // =========================================================================
@@ -1370,6 +1530,35 @@ public class MainActivity extends AppCompatActivity {
         reopenDialog.run();
     }
 
+    private void moveGroceryToKitchen(List<String> sourceList, int index, GroceryItem item, Runnable reopenDialog) {
+        sourceList.remove(index);
+        inventory.put(item.id, getInvQty(item.id) + 1);
+        roomKitchenItems.add(item.name);
+        saveState();
+        refreshUI();
+        notifyUser(item.name + " dimasukkan ke ruangan dapur. Siap dimasak di dapur.",
+                ToneGenerator.TONE_PROP_ACK);
+        reopenDialog.run();
+    }
+
+    private void moveStoreItemToRoom(int index, StoreItem sItem, String roomLabel, Runnable reopenDialog) {
+        basketStoreItems.remove(index);
+        storeInventory.put(sItem.id, getStoreQty(sItem.id) + 1);
+        String extra = applyCapacityUpgrade(sItem);
+        stamina = clamp(stamina + sItem.staminaBonus);
+        love = clampLove(love + sItem.loveBonus);
+
+        if ("Ruangan Dapur".equals(roomLabel)) roomKitchenItems.add(sItem.name);
+        else if ("Ruangan Tempat Tidur".equals(roomLabel)) roomBedroomItems.add(sItem.name);
+        else if ("Ruangan Santai Nonton TV".equals(roomLabel)) roomTvItems.add(sItem.name);
+
+        saveState();
+        refreshUI();
+        notifyUser("Menaruh " + sItem.name + " di " + roomLabel + "." + extra,
+                ToneGenerator.TONE_PROP_ACK);
+        reopenDialog.run();
+    }
+
     private void openBackpackDialog() {
         if (!canShowDialog()) return;
         dismissDialogSafely(backpackDialog);
@@ -1414,9 +1603,10 @@ public class MainActivity extends AppCompatActivity {
                                         ToneGenerator.TONE_PROP_ACK);
                                 openBackpackDialog();
                             })
-                            .setNeutralButton("Taruh dalam Kulkas", (d, w) ->
+                            .setNeutralButton("Masukkan Dapur", (d, w) ->
+                                    moveGroceryToKitchen(backpackItems, which, item, this::openBackpackDialog))
+                            .setNegativeButton("Masukkan Kulkas", (d, w) ->
                                     moveToFridge(backpackItems, which, item, this::openBackpackDialog))
-                            .setNegativeButton("Batal", (d, w) -> openBackpackDialog())
                             .show();
                 })
                 .setNegativeButton("Tutup", (dialog, which) -> backpackDialog = null)
@@ -1469,59 +1659,69 @@ public class MainActivity extends AppCompatActivity {
                     if (store) {
                         StoreItem sItem = getStoreItemById(basketStoreItems.get(idx));
                         if (sItem == null) return;
-                        new AlertDialog.Builder(this)
+                        boolean isBedRoom = "kasur_bantal_guling".equals(sItem.id) || "lemari".equals(sItem.id);
+                        boolean isKitchen = "spatula".equals(sItem.id) || "wajan".equals(sItem.id)
+                                || "panci_set".equals(sItem.id) || "kompor".equals(sItem.id)
+                                || "peralatan_makan_minum".equals(sItem.id) || "rice_cooker".equals(sItem.id)
+                                || "microwave".equals(sItem.id) || "blender".equals(sItem.id);
+                        boolean isElec = CAT_TOKO_ELEKTRONIK.equals(sItem.category);
+
+                        AlertDialog.Builder b = new AlertDialog.Builder(this)
                                 .setTitle(sItem.name)
-                                .setMessage("Keluarkan barang dari keranjang ke rumah?")
-                                .setPositiveButton("Keluarkan & Pasang di Rumah", (d, w) -> {
-                                    basketStoreItems.remove(idx);
-                                    storeInventory.put(sItem.id, getStoreQty(sItem.id) + 1);
-                                    String extra = applyCapacityUpgrade(sItem);
-                                    stamina = clamp(stamina + sItem.staminaBonus);
-                                    love = clamp(love + sItem.loveBonus);
-                                    saveState();
-                                    refreshUI();
-                                    notifyUser("Mengeluarkan " + sItem.name + " dari keranjang ke rumah." + extra,
-                                            ToneGenerator.TONE_PROP_ACK);
-                                    openBasketDialog();
-                                })
-                                .setNegativeButton("Batal", (d, w) -> openBasketDialog())
-                                .show();
+                                .setMessage("Pilih ruangan tujuan untuk " + sItem.name + ":");
+                        if (isKitchen) {
+                            b.setPositiveButton("Masukkan ke Ruangan Dapur", (d, w) ->
+                                    moveStoreItemToRoom(idx, sItem, "Ruangan Dapur", this::openBasketDialog));
+                        } else if (isBedRoom) {
+                            b.setPositiveButton("Masukkan ke Kamar Tidur", (d, w) ->
+                                    moveStoreItemToRoom(idx, sItem, "Ruangan Tempat Tidur", this::openBasketDialog));
+                        } else if (isElec) {
+                            b.setPositiveButton("Ruangan Santai Nonton TV", (d, w) ->
+                                    moveStoreItemToRoom(idx, sItem, "Ruangan Santai Nonton TV", this::openBasketDialog));
+                        } else {
+                            b.setPositiveButton("Pasang di Rumah", (d, w) ->
+                                    moveStoreItemToRoom(idx, sItem, "Ruangan Santai Nonton TV", this::openBasketDialog));
+                        }
+                        if (isElec) {
+                            b.setNeutralButton("Masukkan ke Dapur", (d, w) ->
+                                    moveStoreItemToRoom(idx, sItem, "Ruangan Dapur", this::openBasketDialog));
+                        }
+                        b.setNegativeButton("Batal", (d, w) -> openBasketDialog());
+                        b.show();
                     } else {
                         String itemId = basketItems.get(idx);
                         GroceryItem gItem = getGroceryById(itemId);
                         if (gItem == null) return;
-                        new AlertDialog.Builder(this)
-                                .setTitle(gItem.name)
-                                .setMessage("Pilih tindakan untuk " + gItem.name + ":")
-                                .setPositiveButton("Taruh di dalam Ransel", (d, w) -> {
-                                    if (!isEdibleGrocery(gItem)) {
-                                        notifyUser(gItem.name + " bukan makanan/minuman bekal.", ToneGenerator.TONE_PROP_NACK);
+                        boolean isBath = CAT_SWALAYAN_MANDI.equals(gItem.category);
+
+                        if (isBath) {
+                            new AlertDialog.Builder(this)
+                                    .setTitle(gItem.name)
+                                    .setMessage("Peralatan mandi bisa dipakai hingga 10 kali mandi.")
+                                    .setPositiveButton("Masukkan ke Kamar Mandi", (d, w) -> {
+                                        basketItems.remove(idx);
+                                        inventory.put(itemId, getInvQty(itemId) + 1);
+                                        roomBathItems.add(gItem.name);
+                                        bathUsesLeft += BATH_MAX_USES_PER_ITEM;
+                                        saveState();
+                                        refreshUI();
+                                        notifyUser(gItem.name + " dimasukkan ke kamar mandi. Sisa pakai mandi: "
+                                                + bathUsesLeft + " kali.", ToneGenerator.TONE_PROP_ACK);
                                         openBasketDialog();
-                                        return;
-                                    }
-                                    if (backpackItems.size() >= backpackCapacity) {
-                                        notifyUser("Tas ransel sudah penuh (" + backpackItems.size() + "/" + backpackCapacity + ").",
-                                                ToneGenerator.TONE_PROP_NACK);
-                                        openBasketDialog();
-                                        return;
-                                    }
-                                    basketItems.remove(idx);
-                                    backpackItems.add(itemId);
-                                    saveState();
-                                    refreshUI();
-                                    notifyUser(gItem.name + " dipindahkan ke tas ransel.", ToneGenerator.TONE_PROP_ACK);
-                                    openBasketDialog();
-                                })
-                                .setNeutralButton("Keluarkan ke Rumah", (d, w) -> {
-                                    basketItems.remove(idx);
-                                    inventory.put(itemId, getInvQty(itemId) + 1);
-                                    saveState();
-                                    refreshUI();
-                                    notifyUser("Mengeluarkan " + gItem.name + " dari keranjang ke rumah.", ToneGenerator.TONE_PROP_ACK);
-                                    openBasketDialog();
-                                })
-                                .setNegativeButton("Batal", (d, w) -> openBasketDialog())
-                                .show();
+                                    })
+                                    .setNegativeButton("Batal", (d, w) -> openBasketDialog())
+                                    .show();
+                        } else {
+                            new AlertDialog.Builder(this)
+                                    .setTitle(gItem.name)
+                                    .setMessage("Pilih tempat menyimpan " + gItem.name + ":")
+                                    .setPositiveButton("Masukkan ke Dapur", (d, w) ->
+                                            moveGroceryToKitchen(basketItems, idx, gItem, this::openBasketDialog))
+                                    .setNeutralButton("Masukkan ke Kulkas", (d, w) ->
+                                            moveToFridge(basketItems, idx, gItem, this::openBasketDialog))
+                                    .setNegativeButton("Batal", (d, w) -> openBasketDialog())
+                                    .show();
+                        }
                     }
                 })
                 .setNegativeButton("Tutup", (dialog, which) -> basketDialog = null)
@@ -1809,8 +2009,7 @@ public class MainActivity extends AppCompatActivity {
                     saveState();
                     refreshUI();
                     announcePayment("Pembayaran tersimpan. Membeli " + chosen.name + " seharga " + formatRupiah(chosen.price)
-                            + ". Tangki penuh " + formatLiters(chosen.tankLiters)
-                            + ". Sisa tabungan " + formatRupiah(savingsBalance) + ".", false, true);
+                            + ". Tangki penuh " + formatLiters(chosen.tankLiters) + ".", false, true);
                 })
                 .setNeutralButton("Kembali ke Merek", (d, w) -> openShowroomBrandDialog())
                 .setNegativeButton("Tutup", (d, w) -> showroomDialog = null)
@@ -1905,8 +2104,7 @@ public class MainActivity extends AppCompatActivity {
                     saveState();
                     refreshUI();
                     announcePayment("Pembayaran tersimpan. Isi " + name + " " + selectedLiters[0] + " liter, total "
-                            + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters)
-                            + ". Sisa tabungan " + formatRupiah(savingsBalance) + ".", false, false);
+                            + formatRupiah(totalCost) + ". BBM sekarang " + formatLiters(fuelLiters) + ".", false, false);
                 })
                 .setNegativeButton("Batal", (dialog, which) -> spbuDialog = null)
                 .create();
@@ -1914,7 +2112,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =========================================================================
-    // Rumah (4 Ruangan), Quality Time & Pengaturan
+    // Rumah (5 Ruangan: Dapur, Kamar Mandi, Tempat Tidur, Keluarga, Santai TV)
     // =========================================================================
 
     private String buildHomeStatusText() {
@@ -1924,12 +2122,13 @@ public class MainActivity extends AppCompatActivity {
                 + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%\n"
                 + "Keranjang Kebutuhan: " + getTotalBasketCount() + "/" + basketCapacity
                 + " | Kulkas: " + (hasFridge() ? fridgeItems.size() + " barang" : "Belum punya") + "\n\n"
-                + "4 Ruangan Rumah:\n"
-                + "1. Ruangan Dapur: " + (hasKitchenGear() ? "Siap masak" : "Kosong (keluarkan alat masak dari keranjang)") + "\n"
-                + "2. Ruangan Kamar Mandi: " + (hasBathGear() ? "Siap mandi" : "Kosong (beli di Swalayan)") + "\n"
-                + "3. Ruangan Tempat Tidur: Tikar + Bonus Elektronik +" + sleepBonus + "%\n"
-                + "4. Ruangan Keluarga: " + (hasTvOrFamilyRoomGear() ? "TV / Pendingin aktif" : "Santai dasar (keluarkan TV/AC/Kipas)") + "\n"
-                + "Elektronik terpasang: " + getElectronicsCount() + " unit | Masak +" + cookBonus + "%\n";
+                + "5 Ruangan Rumah:\n"
+                + "1. Ruangan Dapur: " + (hasKitchenGear() ? "Siap masak" : "Kosong (masukkan alat masak dari keranjang)") + "\n"
+                + "2. Ruangan Kamar Mandi: Sisa pakai mandi " + bathUsesLeft + " kali\n"
+                + "3. Ruangan Tempat Tidur: " + (roomBedroomItems.isEmpty() ? "Tikar" : roomBedroomItems.size() + " perabot") + " (Bonus +" + sleepBonus + "%)\n"
+                + "4. Ruangan Keluarga: Santai bersama\n"
+                + "5. Ruangan Santai Nonton TV: " + roomTvItems.size() + " elektronik terpasang\n"
+                + "Bonus Masak: +" + cookBonus + "%\n";
     }
 
     private void goHome() {
@@ -1953,71 +2152,35 @@ public class MainActivity extends AppCompatActivity {
         final TextView tvLog = new TextView(this);
         tvLog.setTextColor(Color.parseColor("#2E7D32"));
         tvLog.setPadding(0, dp(8), 0, dp(8));
-        tvLog.setText("Pilih ruangan atau keluarkan isi keranjang kebutuhan rumah.");
+        tvLog.setText("Pilih ruangan rumah Anda.");
         container.addView(tvLog);
 
-        Button btnUnloadBasket = new Button(this);
-        btnUnloadBasket.setText("Keluarkan Isi Keranjang (" + getTotalBasketCount() + "/" + basketCapacity + ")");
-        btnUnloadBasket.setAllCaps(false);
-        container.addView(btnUnloadBasket);
-
         Button btnKitchen = new Button(this);
-        btnKitchen.setText("Ruangan Dapur (Masak & Bekal)");
+        btnKitchen.setText("1. Ruangan Dapur (Masak & Bekal)");
         btnKitchen.setAllCaps(false);
         container.addView(btnKitchen);
 
         Button btnBathRoom = new Button(this);
-        btnBathRoom.setText("Ruangan Kamar Mandi (Mandi)");
+        btnBathRoom.setText("2. Ruangan Kamar Mandi (Sisa " + bathUsesLeft + "x)");
         btnBathRoom.setAllCaps(false);
         container.addView(btnBathRoom);
 
         Button btnBedroom = new Button(this);
-        btnBedroom.setText("Ruangan Tempat Tidur (Tidur)");
+        btnBedroom.setText("3. Ruangan Tempat Tidur (Tidur)");
         btnBedroom.setAllCaps(false);
         container.addView(btnBedroom);
 
         Button btnFamilyRoom = new Button(this);
-        btnFamilyRoom.setText("Ruangan Keluarga (Santai & Nonton TV)");
+        btnFamilyRoom.setText("4. Ruangan Keluarga (Santai)");
         btnFamilyRoom.setAllCaps(false);
         container.addView(btnFamilyRoom);
 
+        Button btnTvRoom = new Button(this);
+        btnTvRoom.setText("5. Ruangan Santai Nonton TV (" + roomTvItems.size() + " brg)");
+        btnTvRoom.setAllCaps(false);
+        container.addView(btnTvRoom);
+
         scroll.addView(container);
-
-        btnUnloadBasket.setOnClickListener(v -> {
-            if (getTotalBasketCount() == 0) {
-                toast("Keranjang kebutuhan rumah sudah kosong.");
-                return;
-            }
-            int movedStore = 0;
-            for (String sId : basketStoreItems) {
-                StoreItem sItem = getStoreItemById(sId);
-                if (sItem != null) {
-                    storeInventory.put(sId, getStoreQty(sId) + 1);
-                    applyCapacityUpgrade(sItem);
-                    stamina = clamp(stamina + sItem.staminaBonus);
-                    love = clamp(love + sItem.loveBonus);
-                    movedStore++;
-                }
-            }
-            basketStoreItems.clear();
-
-            int movedGrocery = 0;
-            for (String gId : basketItems) {
-                if (getGroceryById(gId) != null) {
-                    inventory.put(gId, getInvQty(gId) + 1);
-                    movedGrocery++;
-                }
-            }
-            basketItems.clear();
-
-            saveState();
-            refreshUI();
-            tvRoom.setText(buildHomeStatusText());
-            btnUnloadBasket.setText("Keluarkan Isi Keranjang (0/" + basketCapacity + ")");
-            String msg = "Mengeluarkan " + movedStore + " barang toko dan " + movedGrocery + " barang swalayan ke dalam rumah.";
-            tvLog.setText("Terakhir: " + msg);
-            notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
-        });
 
         btnKitchen.setOnClickListener(v -> {
             List<GroceryItem> usableFood = new ArrayList<>();
@@ -2034,7 +2197,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
             if (usableFood.isEmpty()) {
-                toast("Stok makanan di dapur kosong. Beli di Swalayan/Warung atau keluarkan dari tas.");
+                toast("Stok bahan/makanan di dapur kosong. Masukkan dari tas ransel atau keranjang.");
                 return;
             }
             boolean kitchenNow = hasKitchenGear();
@@ -2050,7 +2213,7 @@ public class MainActivity extends AppCompatActivity {
                         stamina = clamp(stamina + item.staminaDelta + kitchenBonus + (elecCookBonus / 2));
                         hunger = clamp(hunger + item.hungerDelta + (kitchenNow ? 8 : 0) + (elecCookBonus / 2));
                         thirst = clamp(thirst + item.thirstDelta);
-                        love = clamp(love + (kitchenNow ? 6 : 2));
+                        love = clampLove(love + (kitchenNow ? 6 : 2));
                         saveState();
                         refreshUI();
                         tvRoom.setText(buildHomeStatusText());
@@ -2063,28 +2226,20 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnBathRoom.setOnClickListener(v -> {
-            if (!hasBathGear()) {
-                toast("Belum ada perlengkapan mandi. Beli di Swalayan.");
+            if (bathUsesLeft <= 0) {
+                toast("Peralatan mandi habis! Beli di Swalayan dan masukkan ke kamar mandi.");
+                notifyUser("Peralatan mandi di kamar mandi sudah habis.", ToneGenerator.TONE_PROP_NACK);
                 return;
             }
-            String[] bathIds = {"sabun_mandi", "sampo", "sikat_gigi", "pasta_gigi"};
-            String usedName = null;
-            for (String id : bathIds) {
-                int q = getInvQty(id);
-                if (q > 0) {
-                    inventory.put(id, q - 1);
-                    GroceryItem gi = getGroceryById(id);
-                    if (gi != null) usedName = gi.name;
-                    break;
-                }
-            }
+            bathUsesLeft--;
             int bonus = getSleepElectronicsBonus() / 2;
             stamina = clamp(stamina + 18 + bonus);
-            love = clamp(love + 8);
+            love = clampLove(love + 8);
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
-            String msg = "Mandi di kamar mandi memakai " + (usedName != null ? usedName : "perlengkapan mandi") + ".";
+            btnBathRoom.setText("2. Ruangan Kamar Mandi (Sisa " + bathUsesLeft + "x)");
+            String msg = "Selesai mandi di kamar mandi. Sisa pakai peralatan mandi: " + bathUsesLeft + " kali.";
             tvLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
         });
@@ -2096,7 +2251,7 @@ public class MainActivity extends AppCompatActivity {
             stamina = clamp(stamina + staGain);
             hunger = clamp(hunger - 5);
             thirst = clamp(thirst - 5);
-            love = clamp(love + loveGain);
+            love = clampLove(love + loveGain);
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
@@ -2106,17 +2261,31 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnFamilyRoom.setOnClickListener(v -> {
-            boolean hasTv = getStoreQty("televisi") > 0;
-            int staGain = hasTv ? 15 : 8;
-            int loveGain = hasTv ? 12 : 5;
+            int staGain = 10;
+            int loveGain = hasPartner() ? 15 : 5;
             stamina = clamp(stamina + staGain);
-            love = clamp(love + loveGain);
+            love = clampLove(love + loveGain);
+            saveState();
+            refreshUI();
+            tvRoom.setText(buildHomeStatusText());
+            String msg = "Bersantai di ruangan keluarga. Stamina +" + staGain + "%, cinta +" + loveGain + "%.";
+            tvLog.setText("Terakhir: " + msg);
+            notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
+        });
+
+        btnTvRoom.setOnClickListener(v -> {
+            boolean hasTv = getStoreQty("televisi") > 0;
+            int elecCount = roomTvItems.size();
+            int staGain = (hasTv ? 15 : 8) + Math.min(15, elecCount * 2);
+            int loveGain = (hasTv ? 12 : 4) + Math.min(15, elecCount * 2);
+            stamina = clamp(stamina + staGain);
+            love = clampLove(love + loveGain);
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
             String msg = hasTv
-                    ? "Bersantai & nonton TV di ruangan keluarga. Stamina +" + staGain + "%, cinta +" + loveGain + "%."
-                    : "Bersantai di ruangan keluarga. Stamina +" + staGain + "%.";
+                    ? "Santai menonton TV di ruangan santai nonton TV. Stamina +" + staGain + "%, cinta +" + loveGain + "%."
+                    : "Bersantai di ruangan santai nonton TV. Stamina +" + staGain + "%.";
             tvLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
         });
@@ -2143,11 +2312,14 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         savingsBalance -= COST_LOVE;
-        love = clamp(love + 35);
+        tripsSinceVisit = 0;
+        int gain = hasPartner() ? 45 : 35;
+        love = clampLove(love + gain);
         saveState();
         refreshUI();
-        announcePayment("Pembayaran tersimpan. Quality time " + formatRupiah(COST_LOVE)
-                + ". Cinta " + love + " persen. Sisa tabungan " + formatRupiah(savingsBalance) + ".", false, false);
+        String target = hasPartner() ? partnerStatus + " " + partnerName : "quality time";
+        announcePayment("Mengunjungi " + target + " seharga " + formatRupiah(COST_LOVE)
+                + ". Persentase cinta meningkat menjadi " + love + " persen.", false, false);
     }
 
     private EditText addLabeledEditText(LinearLayout container, String label, String initialValue, int inputType, boolean topPad) {
@@ -2348,24 +2520,6 @@ public class MainActivity extends AppCompatActivity {
                 || getStoreQty("microwave") > 0 || getStoreQty("blender") > 0;
     }
 
-    private boolean hasBathGear() {
-        return getInvQty("sabun_mandi") > 0 || getInvQty("sampo") > 0
-                || getInvQty("sikat_gigi") > 0 || getInvQty("pasta_gigi") > 0;
-    }
-
-    private boolean hasTvOrFamilyRoomGear() {
-        return getStoreQty("televisi") > 0 || getStoreQty("kipas_angin") > 0
-                || getStoreQty("ac_rumah") > 0 || getStoreQty("air_purifier") > 0;
-    }
-
-    private int getElectronicsCount() {
-        int count = 0;
-        for (StoreItem item : generalStoreItems) {
-            if (CAT_TOKO_ELEKTRONIK.equals(item.category)) count += getStoreQty(item.id);
-        }
-        return count;
-    }
-
     private int getSleepElectronicsBonus() {
         int raw = 0;
         for (StoreItem item : generalStoreItems) {
@@ -2402,6 +2556,11 @@ public class MainActivity extends AppCompatActivity {
 
     private int clamp(int value) {
         return Math.max(0, Math.min(100, value));
+    }
+
+    private int clampLove(int value) {
+        int minVal = hasPartner() ? MIN_LOVE_RELATIONSHIP : 0;
+        return Math.max(minVal, Math.min(MAX_LOVE_RELATIONSHIP, value));
     }
 
     private int clampVolume(int volPercent) {
