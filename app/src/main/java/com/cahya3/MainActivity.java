@@ -1,4 +1,4 @@
-package com.cahya2;
+package com.cahya3;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -358,6 +358,12 @@ public class MainActivity extends AppCompatActivity {
         warungItems.add(new GroceryItem("w_tahu_tek", "Tahu Tek Surabaya", CAT_WARUNG_MAKANAN, 15_000L, 12, 26, 4));
         warungItems.add(new GroceryItem("w_sate_klopo", "Sate Klopo Ondomohen", CAT_WARUNG_MAKANAN, 24_000L, 16, 32, 4));
         warungItems.add(new GroceryItem("w_pecel_madiun", "Nasi Pecel Madiun", CAT_WARUNG_MAKANAN, 15_000L, 14, 30, 4));
+        warungItems.add(new GroceryItem("w_pecel_telur_dadar", "Nasi Pecel Lauk Telur Dadar", CAT_WARUNG_MAKANAN, 18_000L, 16, 34, 4));
+        warungItems.add(new GroceryItem("w_nasi_goreng_jawa", "Nasi Goreng Jawa", CAT_WARUNG_MAKANAN, 17_000L, 15, 32, 4));
+        warungItems.add(new GroceryItem("w_bakso_malang", "Bakso Malang", CAT_WARUNG_MAKANAN, 19_000L, 16, 32, 10));
+        warungItems.add(new GroceryItem("w_nasi_kari_ayam", "Nasi Kari Ayam", CAT_WARUNG_MAKANAN, 21_000L, 17, 35, 6));
+        warungItems.add(new GroceryItem("w_nasi_bali_telur", "Nasi Bali Telur", CAT_WARUNG_MAKANAN, 17_500L, 15, 31, 4));
+        warungItems.add(new GroceryItem("w_nasi_campur", "Nasi Campur", CAT_WARUNG_MAKANAN, 20_000L, 17, 35, 6));
         warungItems.add(new GroceryItem("w_soto_lamongan", "Soto Lamongan", CAT_WARUNG_MAKANAN, 18_000L, 15, 30, 10));
         warungItems.add(new GroceryItem("w_sego_kucing", "Sego Sambel Khas Jatim", CAT_WARUNG_MAKANAN, 17_000L, 14, 28, 4));
         warungItems.add(new GroceryItem("w_penyetan", "Ayam Penyet Sambel Terasi", CAT_WARUNG_MAKANAN, 21_000L, 17, 34, 4));
@@ -366,12 +372,21 @@ public class MainActivity extends AppCompatActivity {
         // Minuman khas Jawa Timur
         warungItems.add(new GroceryItem("w_es_sinom", "Es Sinom Surabaya", CAT_WARUNG_MINUMAN, 6_000L, 10, 4, 28));
         warungItems.add(new GroceryItem("w_es_dawet_jabung", "Es Dawet Jabung Ponorogo", CAT_WARUNG_MINUMAN, 8_000L, 8, 10, 26));
+        warungItems.add(new GroceryItem("w_es_dawet", "Es Dawet", CAT_WARUNG_MINUMAN, 7_500L, 8, 9, 25));
+        warungItems.add(new GroceryItem("w_es_cincau", "Es Cincau", CAT_WARUNG_MINUMAN, 7_000L, 7, 6, 26));
         warungItems.add(new GroceryItem("w_es_tape_ketan", "Es Tape Ketan Jatim", CAT_WARUNG_MINUMAN, 7_500L, 9, 9, 24));
         warungItems.add(new GroceryItem("w_beras_kencur", "Es Beras Kencur", CAT_WARUNG_MINUMAN, 7_000L, 16, 6, 22));
         warungItems.add(new GroceryItem("w_wedang_angsle", "Wedang Angsle Malang", CAT_WARUNG_MINUMAN, 10_000L, 18, 12, 24));
         warungItems.add(new GroceryItem("w_wedang_pokak", "Wedang Pokak Probolinggo", CAT_WARUNG_MINUMAN, 9_500L, 17, 6, 22));
         warungItems.add(new GroceryItem("w_teh_poci", "Teh Poci Gula Batu", CAT_WARUNG_MINUMAN, 6_500L, 8, 2, 20));
         warungItems.add(new GroceryItem("w_es_degan_jahe", "Es Degan Jahe", CAT_WARUNG_MINUMAN, 9_000L, 12, 4, 30));
+        warungItems.add(new GroceryItem("w_kopi_susu", "Kopi Susu", CAT_WARUNG_MINUMAN, 8_000L, 12, 4, 18));
+        warungItems.add(new GroceryItem("w_kopi_hitam", "Kopi Hitam", CAT_WARUNG_MINUMAN, 6_000L, 14, 0, 16));
+        warungItems.add(new GroceryItem("w_es_susu", "Es Susu", CAT_WARUNG_MINUMAN, 7_500L, 9, 6, 22));
+        warungItems.add(new GroceryItem("w_es_jus_mangga", "Es Jus Mangga", CAT_WARUNG_MINUMAN, 10_000L, 9, 8, 26));
+        warungItems.add(new GroceryItem("w_es_jus_apel", "Es Jus Apel", CAT_WARUNG_MINUMAN, 10_000L, 9, 7, 26));
+        warungItems.add(new GroceryItem("w_es_jus_semangka", "Es Jus Semangka", CAT_WARUNG_MINUMAN, 9_000L, 8, 5, 30));
+        warungItems.add(new GroceryItem("w_es_jus_melon", "Es Jus Melon", CAT_WARUNG_MINUMAN, 9_000L, 8, 5, 28));
     }
 
     private void initSwalayanItems() {
@@ -842,13 +857,16 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tvClock);
 
         tvBalance = createCardTextView("#263238", "#FEE715");
-        tvBalance.setTextSize(16);
+        tvBalance.setTextSize(15);
         tvBalance.setTypeface(Typeface.DEFAULT_BOLD);
         tvBalance.setGravity(Gravity.CENTER);
         tvBalance.setOnLongClickListener(v -> {
             speak("Saldo " + driverName + " " + formatRupiah(savingsBalance)
                     + ", alamat rumah " + homeAddress
-                    + ", stamina " + stamina + " persen.");
+                    + ", stamina " + stamina + " persen"
+                    + ", lapar " + hunger + " persen"
+                    + ", haus " + thirst + " persen"
+                    + ", cinta " + love + " persen.");
             return true;
         });
         root.addView(tvBalance);
@@ -1008,7 +1026,7 @@ public class MainActivity extends AppCompatActivity {
         tvBalance.setText(
                 "Saldo Tukang Ojek: " + formatRupiah(savingsBalance)
                         + "\nAlamat Rumah: " + homeAddress
-                        + "\nStamina: " + stamina + "%"
+                        + "\nStamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%"
         );
         btnBackpack.setText("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")");
         btnBasket.setText("Keranjang Rumah (" + getTotalBasketCount() + "/" + basketCapacity + ")");
@@ -1026,8 +1044,7 @@ public class MainActivity extends AppCompatActivity {
                         + " | Keranjang: " + getTotalBasketCount() + "/" + basketCapacity
                         + " | Kulkas: " + (hasFridge() ? fridgeItems.size() + " brg" : "Belum punya") + "\n"
                         + "Belanja: " + warungName + " (" + warungCount + ") | " + swalayanName + " (" + groceryCount + ") | " + generalStoreName + " (" + generalStoreCount + ")\n"
-                        + "TTS: " + modeLabel + " | Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent) + "\n"
-                        + "Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%"
+                        + "TTS: " + modeLabel + " | Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent)
         );
 
         if (activeTrip == null) {
@@ -2445,3 +2462,5 @@ public class MainActivity extends AppCompatActivity {
         dismissDialogSafely(settingsDialog); settingsDialog = null;
     }
 }
+
+. 
