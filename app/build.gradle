@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.cahya9'
+    namespace 'com.ojeksurabaya'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.cahya9"
+        applicationId "com.ojeksurabaya"
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName "1.4.0.1.1.0"
+        versionCode 1
+        versionName "0.0.1.0"
     }
 
     buildTypes {
