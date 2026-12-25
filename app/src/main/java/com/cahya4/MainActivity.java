@@ -1,4 +1,4 @@
-package com.cahya3;
+package com.cahya4;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -2462,5 +2462,3 @@ public class MainActivity extends AppCompatActivity {
         dismissDialogSafely(settingsDialog); settingsDialog = null;
     }
 }
-
-. 
