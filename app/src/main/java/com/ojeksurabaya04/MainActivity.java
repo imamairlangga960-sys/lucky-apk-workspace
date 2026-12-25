@@ -1,4 +1,4 @@
-package com.ojeksurabaya03;
+package com.ojeksurabaya04;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -49,7 +49,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // UI Elements
     private TextView tvClock, tvDriverStatus, tvBikeInfo;
     private TextView tvOrderInfo, tvLog;
-    private Button btnFindOrder, btnStartRide, btnSpbu, btnEatDrink, btnRest, btnSettings;
+    private Button btnFindOrder, btnStartRide, btnSpbu, btnHome, btnEatDrink, btnRest, btnSettings;
 
     // Status Tukang Ojek & SPBU
     private String driverName = "Pak Joko";
@@ -111,6 +111,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             new LocationPoint("Terminal Mojosari, Mojokerto", 2, 46)
     };
 
+    // Posisi terakhir tukang ojek (titik penurunan penumpang terakhir)
+    private int currentDriverLocationIdx = 0;
+
     // Data Penumpang Acak
     private final String[] maleNames = {
             "Budi", "Rizky", "Dimas", "Agus", "Hendra", "Fajar", "Bayu", "Arif"
@@ -133,6 +136,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // Data Order Aktif
     private boolean hasOrder = false;
     private boolean isRiding = false;
+    private int originIdx = 0;
+    private int destIdx = 0;
     private String origin = "";
     private String destination = "";
     private int distanceKm = 0;
@@ -159,8 +164,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         // Update tampilan awal
         updateStatusUI();
+        tvOrderInfo.setText("Posisi saat ini: " + locations[currentDriverLocationIdx].name +
+                "\nStatus: Menunggu orderan penumpang...");
 
-        speakAndLog("Halo " + driverName + ". Tabungan awal Anda satu juta rupiah. Selamat bekerja di wilayah Surabaya, Sidoarjo, dan Mojokerto.");
+        speakAndLog("Halo " + driverName + ". Tabungan awal Anda satu juta rupiah. Posisi Anda saat ini di " +
+                locations[currentDriverLocationIdx].name + ". Selamat bekerja di wilayah Surabaya, Sidoarjo, dan Mojokerto.");
     }
 
     private void loadSavedSettings() {
@@ -268,7 +276,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnStartRide.setOnClickListener(v -> startRide());
         rootLayout.addView(btnStartRide);
 
-        // Baris Tombol Pendukung (SPBU, Makan, Istirahat)
+        // Baris Tombol Pendukung (SPBU, Rumah, Makan, Istirahat)
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
@@ -278,11 +286,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         rowParams.setMargins(0, 8, 0, 12);
         actionRow.setLayoutParams(rowParams);
 
-        btnSpbu = createSmallButton("SPBU\n(Isi BBM)", "#F57C00");
+        btnSpbu = createSmallButton("SPBU\n(BBM)", "#F57C00");
         btnSpbu.setOnClickListener(v -> openSpbuDialog());
         actionRow.addView(btnSpbu);
 
-        btnEatDrink = createSmallButton("Makan/Minum\n(Rp15.000)", "#D32F2F");
+        btnHome = createSmallButton("Rumah\n(Ruangan)", "#00796B");
+        btnHome.setOnClickListener(v -> openHomeDialog());
+        actionRow.addView(btnHome);
+
+        btnEatDrink = createSmallButton("Makan/Minum\n(Rp15rb)", "#D32F2F");
         btnEatDrink.setOnClickListener(v -> eatAndDrink());
         actionRow.addView(btnEatDrink);
 
@@ -347,13 +359,91 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btn.setTextColor(Color.WHITE);
         btn.setBackgroundColor(Color.parseColor(colorHex));
         btn.setAllCaps(false);
-        btn.setTextSize(12);
+        btn.setTextSize(11);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
         );
-        params.setMargins(4, 0, 4, 0);
+        params.setMargins(3, 0, 3, 0);
         btn.setLayoutParams(params);
         return btn;
+    }
+
+    // ==========================================
+    // RUMAH & RUANGAN-RUANGANNYA
+    // ==========================================
+    private void openHomeDialog() {
+        if (isRiding) {
+            speakAndLog("Tidak bisa pulang ke rumah saat sedang mengantar penumpang.");
+            return;
+        }
+
+        String[] rooms = {
+                "Kamar Tidur (Istirahat total: Stamina +50, Lapar +5, Haus +5 - Gratis)",
+                "Dapur (Masak & makan: Lapar -65, Stamina +15 - Rp12.000)",
+                "Ruang Makan/Minum (Minum & camilan: Haus -70, Lapar -20 - Rp8.000)",
+                "Kamar Mandi (Mandi & segar: Haus -15, Stamina +20 - Gratis)",
+                "Garasi (Cek & rawat motor: BBM +0.25 L cadangan - Gratis)"
+        };
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Rumah " + driverName + " - Pilih Ruangan");
+        builder.setItems(rooms, (dialog, which) -> useHomeRoom(which));
+        builder.setNegativeButton("Keluar Rumah", null);
+        builder.show();
+    }
+
+    private void useHomeRoom(int roomIndex) {
+        switch (roomIndex) {
+            case 0: // Kamar Tidur
+                stamina = Math.min(100, stamina + 50);
+                lapar = Math.min(100, lapar + 5);
+                haus = Math.min(100, haus + 5);
+                updateStatusUI();
+                speakAndLog("Di Kamar Tidur, Anda beristirahat nyenyak. Stamina sekarang " + stamina + " persen.");
+                break;
+
+            case 1: // Dapur
+                if (saldo < 12000) {
+                    speakAndLog("Saldo tidak cukup untuk belanja bahan masakan di Dapur.");
+                    return;
+                }
+                saldo -= 12000;
+                lapar = Math.max(0, lapar - 65);
+                stamina = Math.min(100, stamina + 15);
+                updateStatusUI();
+                speakAndLog("Di Dapur, Anda memasak dan makan. Rasa lapar berkurang, saldo tersisa " + formatRupiah(saldo) + ".");
+                break;
+
+            case 2: // Ruang Makan / Minum
+                if (saldo < 8000) {
+                    speakAndLog("Saldo tidak cukup untuk minuman dan camilan di Ruang Makan.");
+                    return;
+                }
+                saldo -= 8000;
+                haus = Math.max(0, haus - 70);
+                lapar = Math.max(0, lapar - 20);
+                updateStatusUI();
+                speakAndLog("Di Ruang Makan, Anda minum dan menikmati camilan. Rasa haus hilang, saldo tersisa " + formatRupiah(saldo) + ".");
+                break;
+
+            case 3: // Kamar Mandi
+                haus = Math.max(0, haus - 15);
+                stamina = Math.min(100, stamina + 20);
+                updateStatusUI();
+                speakAndLog("Di Kamar Mandi, Anda mandi air segar. Badan terasa lebih bugar, stamina " + stamina + " persen.");
+                break;
+
+            case 4: // Garasi
+                if (fuelLiters >= maxFuel) {
+                    speakAndLog("Di Garasi, tangki motor sudah penuh.");
+                    return;
+                }
+                fuelLiters = Math.min(maxFuel, fuelLiters + 0.25);
+                updateStatusUI();
+                speakAndLog("Di Garasi, Anda mengecek motor dan mengisi cadangan 0,25 liter. BBM sekarang " +
+                        String.format(Locale.US, "%.2f", fuelLiters) + " liter.");
+                break;
+        }
     }
 
     // ==========================================
@@ -561,8 +651,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         generateRandomPassenger();
 
-        int originIdx = random.nextInt(locations.length);
-        int destIdx;
+        // Jemput di titik terakhir penurunan penumpang
+        originIdx = currentDriverLocationIdx;
         do {
             destIdx = random.nextInt(locations.length);
         } while (destIdx == originIdx);
@@ -581,15 +671,16 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         hasOrder = true;
 
         String passengerLabel = getPassengerFullLabel();
-        String info = "Order Masuk!\nPenumpang: " + passengerLabel + " (" + passengerGender + ", " + passengerJob + ")" +
+        String info = "Order Masuk! (Posisi Anda: " + origin + ")" +
+                "\nPenumpang: " + passengerLabel + " (" + passengerGender + ", " + passengerJob + ")" +
                 "\nJemput: " + origin + "\nTujuan: " + destination +
                 "\nJarak: " + distanceKm + " km\nTarif: " + formatRupiah(currentFare);
         tvOrderInfo.setText(info);
         btnStartRide.setEnabled(true);
 
-        speakAndLog("Orderan baru masuk! Penumpang " + passengerLabel + ", jenis kelamin " + passengerGender +
-                ", pekerjaan " + passengerJob + ". Jemput di " + origin + " menuju " + destination +
-                ". Jarak " + distanceKm + " kilometer, ongkos " + currentFare + " rupiah.");
+        speakAndLog("Orderan baru masuk di posisi Anda sekarang, " + origin + "! Penumpang " + passengerLabel +
+                ", jenis kelamin " + passengerGender + ", pekerjaan " + passengerJob +
+                ". Tujuan ke " + destination + ". Jarak " + distanceKm + " kilometer, ongkos " + currentFare + " rupiah.");
     }
 
     // ==========================================
@@ -610,6 +701,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnFindOrder.setEnabled(false);
         btnStartRide.setEnabled(false);
         btnSpbu.setEnabled(false);
+        btnHome.setEnabled(false);
         btnSettings.setEnabled(false);
 
         String passengerLabel = getPassengerFullLabel();
@@ -642,6 +734,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private void finishRide() {
         isRiding = false;
 
+        // Perbarui posisi tukang ojek ke titik penurunan penumpang
+        currentDriverLocationIdx = destIdx;
+
         saldo += currentFare;
         stamina = Math.max(0, stamina - (5 + distanceKm / 5));
         lapar = Math.min(100, lapar + (4 + distanceKm / 6));
@@ -651,11 +746,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         String passengerLabel = getPassengerFullLabel();
         String finishMsg = "Sampai di " + destination + "! " + passengerLabel + " turun sendiri dan langsung membayar otomatis sebesar " +
-                formatRupiah(currentFare) + ". Saldo Anda sekarang " + formatRupiah(saldo) + ".";
+                formatRupiah(currentFare) + ". Posisi Anda sekarang di " + destination +
+                ". Saldo Anda sekarang " + formatRupiah(saldo) + ".";
         tvOrderInfo.setText("Perjalanan Selesai!\n" + finishMsg);
 
         btnFindOrder.setEnabled(true);
         btnSpbu.setEnabled(true);
+        btnHome.setEnabled(true);
         btnSettings.setEnabled(true);
 
         speakAndLog(finishMsg);
