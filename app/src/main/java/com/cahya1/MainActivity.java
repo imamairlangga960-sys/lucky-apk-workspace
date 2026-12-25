@@ -1,4 +1,4 @@
-package com.cahya;
+package com.cahya1;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -255,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
     private final Locale localeId = Locale.forLanguageTag("id-ID");
     private final NumberFormat rupiahFormat = NumberFormat.getCurrencyInstance(localeId);
 
-    private TextView tvHeader, tvClock, tvStats, tvTripStatus;
+    private TextView tvHeader, tvClock, tvBalance, tvStats, tvTripStatus;
     private Button btnPickPassenger, btnEmergencyGig, btnBackpack, btnBasket;
     private Button btnSwalayan, btnTokoSerbaguna, btnShowroom, btnSpbu;
     private Button btnGoHome, btnDateLove, btnSettings;
@@ -798,6 +798,16 @@ public class MainActivity extends AppCompatActivity {
         tvClock.setPadding(0, 0, 0, dp(12));
         root.addView(tvClock);
 
+        tvBalance = createCardTextView("#263238", "#FEE715");
+        tvBalance.setTextSize(19);
+        tvBalance.setTypeface(Typeface.DEFAULT_BOLD);
+        tvBalance.setGravity(Gravity.CENTER);
+        tvBalance.setOnLongClickListener(v -> {
+            speak("Saldo tabungan " + driverName + " saat ini " + formatRupiah(savingsBalance));
+            return true;
+        });
+        root.addView(tvBalance);
+
         tvStats = createCardTextView("#1B2836", "#E8F1F5");
         tvStats.setOnLongClickListener(v -> {
             speakSummary();
@@ -947,6 +957,7 @@ public class MainActivity extends AppCompatActivity {
         Motorcycle motor = getActiveMotor();
 
         tvHeader.setText("OS_Ojek Surabaya & Sidoarjo");
+        tvBalance.setText("Saldo Tukang Ojek: " + formatRupiah(savingsBalance));
         btnBackpack.setText("Tas Ransel Bekal (" + backpackItems.size() + "/" + backpackCapacity + ")");
         btnBasket.setText("Keranjang Rumah (" + getTotalBasketCount() + "/" + basketCapacity + ")");
         btnSwalayan.setText(swalayanName + " (Pilih Kategori)");
@@ -962,7 +973,7 @@ public class MainActivity extends AppCompatActivity {
                         + " | Kulkas: " + (hasFridge() ? fridgeItems.size() + " brg" : "Belum punya") + "\n"
                         + "BBM: " + formatLiters(fuelLiters) + " / " + formatLiters(motor.tankLiters) + "\n"
                         + "Rumah: " + homeAddress + " (4 Ruangan)\n"
-                        + "Tabungan: " + formatRupiah(savingsBalance) + " | " + swalayanName + ": " + groceryCount + " | " + generalStoreName + ": " + generalStoreCount + "\n"
+                        + "Belanja: " + swalayanName + " (" + groceryCount + ") | " + generalStoreName + " (" + generalStoreCount + ")\n"
                         + "TTS: " + modeLabel + " | Vol " + ttsVolumePercent + "% | Kec " + formatSpeedMultiplier(ttsRatePercent) + "\n"
                         + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%"
         );
