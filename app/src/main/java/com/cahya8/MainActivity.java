@@ -1,4 +1,4 @@
-package com.cahya7;
+package com.cahya8;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -1232,13 +1232,19 @@ public class MainActivity extends AppCompatActivity {
         return mProfiles[random.nextInt(mProfiles.length)];
     }
 
+    private double calcFuelEfficiencyFactor(Motorcycle motor) {
+        // Motor cc kecil lebih irit; cc besar tetap hemat dibanding sebelumnya
+        double factor = 1.0 - ((motor.cc - 100) * 0.0022);
+        return Math.max(0.75, Math.min(1.05, factor));
+    }
+
     private void pickPassenger() {
         if (activeTrip != null) {
             notifyUser("Penumpang masih dalam perjalanan ke " + activeTrip.dropoffStreet + ", " + activeTrip.dropoffArea + ".", ToneGenerator.TONE_PROP_NACK);
             return;
         }
         Motorcycle motor = getActiveMotor();
-        if (fuelLiters < 0.35) {
+        if (fuelLiters < 0.15) {
             notifyUser("Bensin hampir habis. Mampir ke SPBU dulu sebelum ambil penumpang.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
@@ -1267,8 +1273,14 @@ public class MainActivity extends AppCompatActivity {
         long crossBonus = crossRegion ? 4_000L : 0L;
         long variance = (random.nextInt(7) - 2) * 2_000L;
         long fare = Math.max(10_000L, ((pickup.baseFare + dropoff.baseFare) / 2L) + variance + crossBonus);
-        int cost = crossRegion ? 14 + random.nextInt(11) : 10 + random.nextInt(11);
-        double fuelCostLiters = Math.min(fuelLiters, (crossRegion ? 0.85 : 0.50) + (random.nextInt(4) * 0.1));
+
+        // Stamina turun lebih pelan (hemat)
+        int cost = crossRegion ? (6 + random.nextInt(4)) : (4 + random.nextInt(4));
+
+        // Bahan bakar diper-irit (~0.12-0.32 L)
+        double rawFuel = (crossRegion ? 0.24 : 0.14) + (random.nextInt(3) * 0.03);
+        double fuelCostLiters = Math.min(fuelLiters, rawFuel * calcFuelEfficiencyFactor(motor));
+
         boolean jam = random.nextInt(100) < 35;
         long jamBonus = jam ? 5_000L : 0L;
 
@@ -1329,10 +1341,11 @@ public class MainActivity extends AppCompatActivity {
         long earned = finishedTrip.fare + finishedTrip.jamBonus;
         savingsBalance += earned;
 
-        int extraStamina = finishedTrip.trafficJam ? 6 : 0;
+        // Penurunan stamina, lapar, dan haus lebih hemat
+        int extraStamina = finishedTrip.trafficJam ? 2 : 0;
         stamina = clamp(stamina - finishedTrip.distanceCost - extraStamina);
-        hunger = clamp(hunger - (finishedTrip.distanceCost / 2 + 4));
-        thirst = clamp(thirst - (finishedTrip.distanceCost / 2 + 6));
+        hunger = clamp(hunger - Math.max(2, finishedTrip.distanceCost / 2));
+        thirst = clamp(thirst - Math.max(3, finishedTrip.distanceCost / 2 + 1));
         fuelLiters = Math.max(0.0, fuelLiters - finishedTrip.fuelCostLiters);
 
         StringBuilder loveDecayMsg = new StringBuilder();
@@ -1466,9 +1479,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         savingsBalance += EMERGENCY_GIG_PAY;
-        stamina = clamp(stamina - 8);
-        hunger = clamp(hunger - 5);
-        thirst = clamp(thirst - 5);
+        stamina = clamp(stamina - 3);
+        hunger = clamp(hunger - 2);
+        thirst = clamp(thirst - 2);
         saveState();
         refreshUI();
         notifyUser("Selesai kerja serabutan. Dapat " + formatRupiah(EMERGENCY_GIG_PAY)
@@ -2480,3 +2493,4 @@ public class MainActivity extends AppCompatActivity {
         dismissDialogSafely(settingsDialog);
     }
 }
+m
