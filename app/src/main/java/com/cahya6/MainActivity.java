@@ -1,4 +1,4 @@
-package com.cahya5;
+package com.cahya6;
 
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -56,10 +56,14 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_STAMINA = "stamina";
     private static final String KEY_HUNGER = "hunger";
     private static final String KEY_THIRST = "thirst";
-    private static final String KEY_LOVE = "love";
-    private static final String KEY_PARTNER_NAME = "partner_name";
-    private static final String KEY_PARTNER_STATUS = "partner_status";
-    private static final String KEY_TRIPS_SINCE_VISIT = "trips_since_visit";
+
+    private static final String KEY_GF_NAME = "girlfriend_name";
+    private static final String KEY_GF_LOVE = "girlfriend_love";
+    private static final String KEY_GF_TRIPS_SINCE_VISIT = "gf_trips_since_visit";
+    private static final String KEY_WIFE_NAME = "wife_name";
+    private static final String KEY_WIFE_LOVE = "wife_love";
+    private static final String KEY_WIFE_TRIPS_SINCE_VISIT = "wife_trips_since_visit";
+
     private static final String KEY_BATH_USES = "bath_uses_left";
     private static final String KEY_TRIPS = "completed_trips";
     private static final String KEY_MOTOR_ID = "active_motor_id";
@@ -112,7 +116,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int MAX_TTS_RATE = 250;
 
     private static final long INITIAL_BALANCE = 500_000L;
-    private static final long COST_LOVE = 25_000L;
+    private static final long COST_VISIT_WIFE = 25_000L;
     private static final long PRICE_PERTALITE_PER_LITER = 10_000L;
     private static final long PRICE_PERTAMAX_PER_LITER = 15_000L;
     private static final long EMERGENCY_GIG_PAY = 15_000L;
@@ -249,16 +253,23 @@ public class MainActivity extends AppCompatActivity {
     private Runnable clockRunnable;
 
     private String driverName, homeAddress, swalayanName, showroomName, generalStoreName, warungName;
-    private String partnerName = "";
-    private String partnerStatus = ""; // "", "Pacar", atau "Istri"
-    private int tripsSinceVisit = 0;
+
+    // Status terpisah: Pacar (di luar, gratis dikunjungi) & Istri (di dalam rumah, Rp25.000)
+    private String girlfriendName = "";
+    private int girlfriendLove = 0;
+    private int gfTripsSinceVisit = 0;
+
+    private String wifeName = "";
+    private int wifeLove = 0;
+    private int wifeTripsSinceVisit = 0;
+
     private int bathUsesLeft = 0;
 
     private long savingsBalance;
     private int ttsVolumePercent, ttsRatePercent;
     private String ttsSpeechMode;
 
-    private int stamina, hunger, thirst, love, completedTrips, groceryCount, generalStoreCount, warungCount;
+    private int stamina, hunger, thirst, completedTrips, groceryCount, generalStoreCount, warungCount;
     private int backpackCapacity = DEFAULT_CAPACITY;
     private int basketCapacity = DEFAULT_CAPACITY;
     private String activeMotorId;
@@ -292,7 +303,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvHeader, tvClock, tvBalance, tvStats, tvTripStatus;
     private Button btnPickPassenger, btnEmergencyGig, btnBackpack, btnBasket;
     private Button btnSwalayan, btnTokoSerbaguna, btnWarung, btnShowroom, btnSpbu;
-    private Button btnGoHome, btnDateLove, btnSettings;
+    private Button btnGoHome, btnVisitGf, btnVisitWife, btnSettings;
 
     // =========================================================================
     // Siklus Hidup Activity
@@ -603,9 +614,15 @@ public class MainActivity extends AppCompatActivity {
         showroomName = prefs.getString(KEY_SHOWROOM_NAME, "Showroom Motor");
         generalStoreName = prefs.getString(KEY_TOKO_NAME, "Toko Serbaguna Berkah Jaya");
         warungName = prefs.getString(KEY_WARUNG_NAME, "Warung Sederhana Jawa Timur");
-        partnerName = prefs.getString(KEY_PARTNER_NAME, "");
-        partnerStatus = prefs.getString(KEY_PARTNER_STATUS, "");
-        tripsSinceVisit = Math.max(0, prefs.getInt(KEY_TRIPS_SINCE_VISIT, 0));
+
+        girlfriendName = prefs.getString(KEY_GF_NAME, "");
+        girlfriendLove = Math.max(0, Math.min(MAX_LOVE_RELATIONSHIP, prefs.getInt(KEY_GF_LOVE, 0)));
+        gfTripsSinceVisit = Math.max(0, prefs.getInt(KEY_GF_TRIPS_SINCE_VISIT, 0));
+
+        wifeName = prefs.getString(KEY_WIFE_NAME, "");
+        wifeLove = Math.max(0, Math.min(MAX_LOVE_RELATIONSHIP, prefs.getInt(KEY_WIFE_LOVE, 0)));
+        wifeTripsSinceVisit = Math.max(0, prefs.getInt(KEY_WIFE_TRIPS_SINCE_VISIT, 0));
+
         bathUsesLeft = Math.max(0, prefs.getInt(KEY_BATH_USES, 0));
 
         savingsBalance = Math.max(0L, prefs.getLong(KEY_BALANCE, INITIAL_BALANCE));
@@ -617,7 +634,6 @@ public class MainActivity extends AppCompatActivity {
         stamina = clamp(prefs.getInt(KEY_STAMINA, 90));
         hunger = clamp(prefs.getInt(KEY_HUNGER, 85));
         thirst = clamp(prefs.getInt(KEY_THIRST, 85));
-        love = clampLove(prefs.getInt(KEY_LOVE, 75));
         completedTrips = Math.max(0, prefs.getInt(KEY_TRIPS, 0));
         groceryCount = Math.max(0, prefs.getInt(KEY_GROCERIES, 0));
         generalStoreCount = Math.max(0, prefs.getInt(KEY_STORE_COUNT, 0));
@@ -669,9 +685,12 @@ public class MainActivity extends AppCompatActivity {
                 .putString(KEY_SHOWROOM_NAME, showroomName)
                 .putString(KEY_TOKO_NAME, generalStoreName)
                 .putString(KEY_WARUNG_NAME, warungName)
-                .putString(KEY_PARTNER_NAME, partnerName)
-                .putString(KEY_PARTNER_STATUS, partnerStatus)
-                .putInt(KEY_TRIPS_SINCE_VISIT, tripsSinceVisit)
+                .putString(KEY_GF_NAME, girlfriendName)
+                .putInt(KEY_GF_LOVE, girlfriendLove)
+                .putInt(KEY_GF_TRIPS_SINCE_VISIT, gfTripsSinceVisit)
+                .putString(KEY_WIFE_NAME, wifeName)
+                .putInt(KEY_WIFE_LOVE, wifeLove)
+                .putInt(KEY_WIFE_TRIPS_SINCE_VISIT, wifeTripsSinceVisit)
                 .putInt(KEY_BATH_USES, bathUsesLeft)
                 .putLong(KEY_BALANCE, Math.max(0L, savingsBalance))
                 .putInt(KEY_TTS_VOL, clampVolume(ttsVolumePercent))
@@ -680,7 +699,6 @@ public class MainActivity extends AppCompatActivity {
                 .putInt(KEY_STAMINA, clamp(stamina))
                 .putInt(KEY_HUNGER, clamp(hunger))
                 .putInt(KEY_THIRST, clamp(thirst))
-                .putInt(KEY_LOVE, clampLove(love))
                 .putInt(KEY_TRIPS, Math.max(0, completedTrips))
                 .putInt(KEY_GROCERIES, Math.max(0, groceryCount))
                 .putInt(KEY_STORE_COUNT, Math.max(0, generalStoreCount))
@@ -932,16 +950,14 @@ public class MainActivity extends AppCompatActivity {
         tvBalance.setTypeface(Typeface.DEFAULT_BOLD);
         tvBalance.setGravity(Gravity.CENTER);
         tvBalance.setOnLongClickListener(v -> {
-            String rel = hasPartner()
-                    ? ", " + partnerStatus + " " + partnerName
-                    : ", status lajang";
+            String gfText = hasGirlfriend() ? ", pacar di luar " + girlfriendName + " cinta " + girlfriendLove + " persen" : "";
+            String wifeText = hasWife() ? ", istri di rumah " + wifeName + " cinta " + wifeLove + " persen" : "";
             speak("Saldo " + driverName + " " + formatRupiah(savingsBalance)
-                    + rel
+                    + gfText + wifeText
                     + ", alamat rumah " + homeAddress
                     + ", stamina " + stamina + " persen"
                     + ", lapar " + hunger + " persen"
-                    + ", haus " + thirst + " persen"
-                    + ", cinta " + love + " persen.");
+                    + ", haus " + thirst + " persen.");
             return true;
         });
         root.addView(tvBalance);
@@ -1000,9 +1016,13 @@ public class MainActivity extends AppCompatActivity {
         btnGoHome.setOnClickListener(v -> goHome());
         root.addView(btnGoHome);
 
-        btnDateLove = createActionButton("Kunjungi Pacar / Istri (-Rp25rb)", "#AD1457");
-        btnDateLove.setOnClickListener(v -> boostLove());
-        root.addView(btnDateLove);
+        btnVisitGf = createActionButton("Kunjungi Pacar di Luar (Gratis)", "#C2185B");
+        btnVisitGf.setOnClickListener(v -> visitGirlfriend());
+        root.addView(btnVisitGf);
+
+        btnVisitWife = createActionButton("Kunjungi Istri di Rumah (-Rp25rb)", "#880E4F");
+        btnVisitWife.setOnClickListener(v -> visitWife());
+        root.addView(btnVisitWife);
 
         btnSettings = createActionButton("Pengaturan (TTS & Nama-Nama)", "#37474F");
         btnSettings.setOnClickListener(v -> openSettingsDialog());
@@ -1093,8 +1113,12 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private boolean hasPartner() {
-        return partnerStatus != null && !partnerStatus.isEmpty() && partnerName != null && !partnerName.isEmpty();
+    private boolean hasGirlfriend() {
+        return girlfriendName != null && !girlfriendName.isEmpty();
+    }
+
+    private boolean hasWife() {
+        return wifeName != null && !wifeName.isEmpty();
     }
 
     private void refreshUI() {
@@ -1103,13 +1127,18 @@ public class MainActivity extends AppCompatActivity {
 
         tvHeader.setText("OS_Ojek Surabaya & Sidoarjo");
 
-        String partnerLine = hasPartner()
-                ? "\nStatus " + partnerStatus + ": " + partnerName + " (Cinta: " + love + "%)"
-                : "\nStatus Cinta: Lajang (" + love + "%)";
+        String gfLine = hasGirlfriend()
+                ? "\nPacar (Di Luar): " + girlfriendName + " (Cinta: " + girlfriendLove + "%)"
+                : "\nPacar (Di Luar): Belum ada";
+
+        String wifeLine = hasWife()
+                ? "\nIstri (Di Rumah): " + wifeName + " (Cinta: " + wifeLove + "%)"
+                : "\nIstri (Di Rumah): Belum ada";
 
         tvBalance.setText(
                 "Saldo Tukang Ojek: " + formatRupiah(savingsBalance)
-                        + partnerLine
+                        + gfLine
+                        + wifeLine
                         + "\nAlamat Rumah: " + homeAddress
                         + "\nStamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "%"
         );
@@ -1120,9 +1149,13 @@ public class MainActivity extends AppCompatActivity {
         btnSwalayan.setText(swalayanName + " (Pilih Kategori)");
         btnTokoSerbaguna.setText(generalStoreName + " (Pilih Kategori)");
         btnShowroom.setText(showroomName + " (Merek Motor)");
-        btnDateLove.setText(hasPartner()
-                ? "Kunjungi " + partnerStatus + " " + partnerName + " (-Rp25rb)"
-                : "Quality Time (-Rp25rb)");
+
+        btnVisitGf.setText(hasGirlfriend()
+                ? "Kunjungi Pacar " + girlfriendName + " (Gratis)"
+                : "Kunjungi Pacar di Luar (Belum Ada)");
+        btnVisitWife.setText(hasWife()
+                ? "Kunjungi Istri " + wifeName + " (-Rp25rb)"
+                : "Kunjungi Istri di Rumah (Belum Ada)");
 
         String modeLabel = TTS_MODE_SYSTEM.equals(ttsSpeechMode) ? "Sistem HP" : "Default";
         tvStats.setText(
@@ -1161,7 +1194,8 @@ public class MainActivity extends AppCompatActivity {
         btnShowroom.setEnabled(canCare);
         btnSpbu.setEnabled(canCare && fuelLiters < motor.tankLiters - 0.05 && savingsBalance >= PRICE_PERTALITE_PER_LITER);
         btnGoHome.setEnabled(canCare);
-        btnDateLove.setEnabled(canCare && savingsBalance >= COST_LOVE);
+        btnVisitGf.setEnabled(canCare && hasGirlfriend());
+        btnVisitWife.setEnabled(canCare && hasWife() && savingsBalance >= COST_VISIT_WIFE);
         btnSettings.setEnabled(canCare);
     }
 
@@ -1208,8 +1242,8 @@ public class MainActivity extends AppCompatActivity {
             notifyUser("Bensin hampir habis. Mampir ke SPBU dulu sebelum ambil penumpang.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
-        if (stamina < 15) {
-            notifyUser("Stamina terlalu rendah untuk menarik penumpang. Pulang ke rumah atau makan bekal di tas ransel.", ToneGenerator.TONE_PROP_NACK);
+        if (stamina <= 0) {
+            notifyUser("Stamina sudah 0 persen! Pulang ke rumah untuk tidur agar stamina kembali 100 persen.", ToneGenerator.TONE_PROP_NACK);
             return;
         }
 
@@ -1295,24 +1329,41 @@ public class MainActivity extends AppCompatActivity {
         long earned = finishedTrip.fare + finishedTrip.jamBonus;
         savingsBalance += earned;
 
+        // Stamina turun otomatis sampai 0% bila mengangkut penumpang terus-menerus
         int extraStamina = finishedTrip.trafficJam ? 6 : 0;
         stamina = clamp(stamina - finishedTrip.distanceCost - extraStamina);
         hunger = clamp(hunger - (finishedTrip.distanceCost / 2 + 4));
         thirst = clamp(thirst - (finishedTrip.distanceCost / 2 + 6));
         fuelLiters = Math.max(0.0, fuelLiters - finishedTrip.fuelCostLiters);
 
-        // Kurangi persentase cinta otomatis bila lama tidak mengunjungi pacar/istri
-        String loveDecayMsg = "";
-        if (hasPartner()) {
-            tripsSinceVisit++;
-            if (tripsSinceVisit >= 3) {
-                int drop = 15;
-                love = Math.max(MIN_LOVE_RELATIONSHIP, love - drop);
-                loveDecayMsg = " Karena jarang mengunjungi " + partnerStatus + " " + partnerName
-                        + ", persentase cinta turun menjadi " + love + " persen.";
+        StringBuilder loveDecayMsg = new StringBuilder();
+        if (hasGirlfriend()) {
+            gfTripsSinceVisit++;
+            if (gfTripsSinceVisit >= 3) {
+                girlfriendLove = Math.max(0, girlfriendLove - 25);
+                if (girlfriendLove == 0) {
+                    String goneName = girlfriendName;
+                    girlfriendName = "";
+                    gfTripsSinceVisit = 0;
+                    loveDecayMsg.append(" Pacar ").append(goneName).append(" pergi karena tidak pernah dikunjungi.");
+                } else {
+                    loveDecayMsg.append(" Cinta pacar ").append(girlfriendName).append(" turun menjadi ").append(girlfriendLove).append(" persen.");
+                }
             }
-        } else {
-            love = clampLove(love - 3);
+        }
+        if (hasWife()) {
+            wifeTripsSinceVisit++;
+            if (wifeTripsSinceVisit >= 3) {
+                wifeLove = Math.max(0, wifeLove - 25);
+                if (wifeLove == 0) {
+                    String goneName = wifeName;
+                    wifeName = "";
+                    wifeTripsSinceVisit = 0;
+                    loveDecayMsg.append(" Istri ").append(goneName).append(" pergi dari rumah karena tidak pernah dikunjungi.");
+                } else {
+                    loveDecayMsg.append(" Cinta istri ").append(wifeName).append(" turun menjadi ").append(wifeLove).append(" persen.");
+                }
+            }
         }
 
         saveState();
@@ -1325,7 +1376,8 @@ public class MainActivity extends AppCompatActivity {
         notifyUser(finishedTrip.passengerName + ", " + finishedTrip.passengerGender
                 + ", sampai di " + finishedTrip.dropoffStreet + ", " + finishedTrip.dropoffArea
                 + ". Otomatis membayar " + formatRupiah(earned) + jamInfo
-                + " masuk ke tabungan. Saldo terakhir " + formatRupiah(savingsBalance) + "."
+                + " masuk ke tabungan. Saldo terakhir " + formatRupiah(savingsBalance)
+                + ". Stamina sekarang " + stamina + " persen."
                 + loveDecayMsg + levelInfo,
                 ToneGenerator.TONE_PROP_BEEP2);
 
@@ -1339,28 +1391,67 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle("Kenalan dengan " + womanName)
                 .setMessage(womanName + " (Perempuan) ramah dan nyaman mengobrol dengan " + driverName
                         + ".\nIngin berkenalan lebih dekat?")
-                .setPositiveButton("Berpacaran", (d, w) -> {
-                    partnerName = womanName;
-                    partnerStatus = "Pacar";
-                    love = Math.max(MIN_LOVE_RELATIONSHIP, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(love, 50)));
-                    tripsSinceVisit = 0;
+                .setPositiveButton("Berpacaran (Di Luar)", (d, w) -> {
+                    girlfriendName = womanName;
+                    girlfriendLove = Math.max(MIN_LOVE_RELATIONSHIP, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(girlfriendLove, 50)));
+                    gfTripsSinceVisit = 0;
                     saveState();
                     refreshUI();
-                    notifyUser("Selamat! " + driverName + " resmi berpacaran dengan " + womanName
-                            + ". Persentase cinta sekarang " + love + " persen.", ToneGenerator.TONE_PROP_ACK);
+                    notifyUser("Selamat! " + driverName + " berpacaran dengan " + womanName
+                            + " di luar. Cinta " + girlfriendLove + " persen.", ToneGenerator.TONE_PROP_ACK);
                 })
-                .setNeutralButton("Menikah", (d, w) -> {
-                    partnerName = womanName;
-                    partnerStatus = "Istri";
-                    love = Math.max(100, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(love, 150)));
-                    tripsSinceVisit = 0;
+                .setNeutralButton("Menikah (Di Rumah)", (d, w) -> {
+                    wifeName = womanName;
+                    wifeLove = Math.max(100, Math.min(MAX_LOVE_RELATIONSHIP, Math.max(wifeLove, 150)));
+                    wifeTripsSinceVisit = 0;
                     saveState();
                     refreshUI();
-                    notifyUser("Selamat! " + driverName + " resmi menikah dengan " + womanName
-                            + ". Status sekarang Istri, persentase cinta " + love + " persen.", ToneGenerator.TONE_PROP_BEEP2);
+                    notifyUser("Selamat! " + driverName + " menikah dengan " + womanName
+                            + " di dalam rumah. Cinta " + wifeLove + " persen.", ToneGenerator.TONE_PROP_BEEP2);
                 })
                 .setNegativeButton("Cukup Teman", null)
                 .show();
+    }
+
+    private void visitGirlfriend() {
+        if (activeTrip != null) {
+            notifyUser("Sedang mengantar penumpang.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        if (!hasGirlfriend()) {
+            notifyUser("Belum memiliki pacar di luar.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        gfTripsSinceVisit = 0;
+        girlfriendLove = Math.min(MAX_LOVE_RELATIONSHIP, girlfriendLove + 50);
+        stamina = clamp(stamina + 10);
+        saveState();
+        refreshUI();
+        notifyUser("Mengunjungi pacar " + girlfriendName + " di luar. Gratis, saldo tidak terpotong. Cinta sekarang "
+                + girlfriendLove + " persen.", ToneGenerator.TONE_PROP_ACK);
+    }
+
+    private void visitWife() {
+        if (activeTrip != null) {
+            notifyUser("Sedang mengantar penumpang.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        if (!hasWife()) {
+            notifyUser("Belum memiliki istri di rumah.", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        if (savingsBalance < COST_VISIT_WIFE) {
+            notifyUser("Saldo tidak cukup untuk mengunjungi istri di rumah (butuh Rp25.000).", ToneGenerator.TONE_PROP_NACK);
+            return;
+        }
+        savingsBalance -= COST_VISIT_WIFE;
+        wifeTripsSinceVisit = 0;
+        wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + 60);
+        stamina = clamp(stamina + 15);
+        saveState();
+        refreshUI();
+        announcePayment("Mengunjungi istri " + wifeName + " di rumah seharga " + formatRupiah(COST_VISIT_WIFE)
+                + ". Cinta sekarang " + wifeLove + " persen.", false, false);
     }
 
     private void doEmergencyGig() {
@@ -1546,7 +1637,6 @@ public class MainActivity extends AppCompatActivity {
         storeInventory.put(sItem.id, getStoreQty(sItem.id) + 1);
         String extra = applyCapacityUpgrade(sItem);
         stamina = clamp(stamina + sItem.staminaBonus);
-        love = clampLove(love + sItem.loveBonus);
 
         if ("Ruangan Dapur".equals(roomLabel)) roomKitchenItems.add(sItem.name);
         else if ("Ruangan Tempat Tidur".equals(roomLabel)) roomBedroomItems.add(sItem.name);
@@ -2118,17 +2208,19 @@ public class MainActivity extends AppCompatActivity {
     private String buildHomeStatusText() {
         int sleepBonus = getSleepElectronicsBonus();
         int cookBonus = getCookElectronicsBonus();
+        String wifeInfo = hasWife() ? "Istri: " + wifeName + " (" + wifeLove + "%)" : "Belum ada istri di rumah";
         return "Alamat: " + homeAddress + "\n"
-                + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "% | Cinta: " + love + "%\n"
+                + wifeInfo + "\n"
+                + "Stamina: " + stamina + "% | Lapar: " + hunger + "% | Haus: " + thirst + "%\n"
                 + "Keranjang Kebutuhan: " + getTotalBasketCount() + "/" + basketCapacity
                 + " | Kulkas: " + (hasFridge() ? fridgeItems.size() + " barang" : "Belum punya") + "\n\n"
                 + "5 Ruangan Rumah:\n"
                 + "1. Ruangan Dapur: " + (hasKitchenGear() ? "Siap masak" : "Kosong (masukkan alat masak dari keranjang)") + "\n"
                 + "2. Ruangan Kamar Mandi: Sisa pakai mandi " + bathUsesLeft + " kali\n"
-                + "3. Ruangan Tempat Tidur: " + (roomBedroomItems.isEmpty() ? "Tikar" : roomBedroomItems.size() + " perabot") + " (Bonus +" + sleepBonus + "%)\n"
+                + "3. Ruangan Tempat Tidur: " + (roomBedroomItems.isEmpty() ? "Tikar" : roomBedroomItems.size() + " perabot") + " (Tidur -> 100%)\n"
                 + "4. Ruangan Keluarga: Santai bersama\n"
                 + "5. Ruangan Santai Nonton TV: " + roomTvItems.size() + " elektronik terpasang\n"
-                + "Bonus Masak: +" + cookBonus + "%\n";
+                + "Bonus Tidur +" + sleepBonus + "% | Bonus Masak +" + cookBonus + "%\n";
     }
 
     private void goHome() {
@@ -2166,7 +2258,7 @@ public class MainActivity extends AppCompatActivity {
         container.addView(btnBathRoom);
 
         Button btnBedroom = new Button(this);
-        btnBedroom.setText("3. Ruangan Tempat Tidur (Tidur)");
+        btnBedroom.setText("3. Ruangan Tempat Tidur (Tidur -> 100%)");
         btnBedroom.setAllCaps(false);
         container.addView(btnBedroom);
 
@@ -2213,7 +2305,9 @@ public class MainActivity extends AppCompatActivity {
                         stamina = clamp(stamina + item.staminaDelta + kitchenBonus + (elecCookBonus / 2));
                         hunger = clamp(hunger + item.hungerDelta + (kitchenNow ? 8 : 0) + (elecCookBonus / 2));
                         thirst = clamp(thirst + item.thirstDelta);
-                        love = clampLove(love + (kitchenNow ? 6 : 2));
+                        if (hasWife()) {
+                            wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + (kitchenNow ? 10 : 4));
+                        }
                         saveState();
                         refreshUI();
                         tvRoom.setText(buildHomeStatusText());
@@ -2234,7 +2328,9 @@ public class MainActivity extends AppCompatActivity {
             bathUsesLeft--;
             int bonus = getSleepElectronicsBonus() / 2;
             stamina = clamp(stamina + 18 + bonus);
-            love = clampLove(love + 8);
+            if (hasWife()) {
+                wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + 8);
+            }
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
@@ -2245,30 +2341,30 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnBedroom.setOnClickListener(v -> {
-            int bonus = getSleepElectronicsBonus();
-            int staGain = 25 + bonus;
-            int loveGain = 5 + (bonus / 4);
-            stamina = clamp(stamina + staGain);
+            stamina = 100;
             hunger = clamp(hunger - 5);
             thirst = clamp(thirst - 5);
-            love = clampLove(love + loveGain);
+            if (hasWife()) {
+                wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + 10);
+            }
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
-            String msg = "Tidur di ruangan tempat tidur. Stamina +" + staGain + "%.";
+            String msg = "Tidur nyenyak di rumah. Stamina langsung kembali ke 100 persen.";
             tvLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
         });
 
         btnFamilyRoom.setOnClickListener(v -> {
             int staGain = 10;
-            int loveGain = hasPartner() ? 15 : 5;
             stamina = clamp(stamina + staGain);
-            love = clampLove(love + loveGain);
+            if (hasWife()) {
+                wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + 15);
+            }
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
-            String msg = "Bersantai di ruangan keluarga. Stamina +" + staGain + "%, cinta +" + loveGain + "%.";
+            String msg = "Bersantai di ruangan keluarga. Stamina +" + staGain + "%.";
             tvLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
         });
@@ -2277,14 +2373,15 @@ public class MainActivity extends AppCompatActivity {
             boolean hasTv = getStoreQty("televisi") > 0;
             int elecCount = roomTvItems.size();
             int staGain = (hasTv ? 15 : 8) + Math.min(15, elecCount * 2);
-            int loveGain = (hasTv ? 12 : 4) + Math.min(15, elecCount * 2);
             stamina = clamp(stamina + staGain);
-            love = clampLove(love + loveGain);
+            if (hasWife()) {
+                wifeLove = Math.min(MAX_LOVE_RELATIONSHIP, wifeLove + 12);
+            }
             saveState();
             refreshUI();
             tvRoom.setText(buildHomeStatusText());
             String msg = hasTv
-                    ? "Santai menonton TV di ruangan santai nonton TV. Stamina +" + staGain + "%, cinta +" + loveGain + "%."
+                    ? "Santai menonton TV di ruangan santai nonton TV. Stamina +" + staGain + "%."
                     : "Bersantai di ruangan santai nonton TV. Stamina +" + staGain + "%.";
             tvLog.setText("Terakhir: " + msg);
             notifyUser(msg, ToneGenerator.TONE_PROP_ACK);
@@ -2300,26 +2397,6 @@ public class MainActivity extends AppCompatActivity {
                 })
                 .create();
         homeDialog.show();
-    }
-
-    private void boostLove() {
-        if (activeTrip != null) {
-            notifyUser("Sedang mengantar penumpang, selesaikan perjalanan dulu.", ToneGenerator.TONE_PROP_NACK);
-            return;
-        }
-        if (savingsBalance < COST_LOVE) {
-            notifyUser("Pembayaran gagal. Saldo tabungan tidak cukup.", ToneGenerator.TONE_PROP_NACK);
-            return;
-        }
-        savingsBalance -= COST_LOVE;
-        tripsSinceVisit = 0;
-        int gain = hasPartner() ? 45 : 35;
-        love = clampLove(love + gain);
-        saveState();
-        refreshUI();
-        String target = hasPartner() ? partnerStatus + " " + partnerName : "quality time";
-        announcePayment("Mengunjungi " + target + " seharga " + formatRupiah(COST_LOVE)
-                + ". Persentase cinta meningkat menjadi " + love + " persen.", false, false);
     }
 
     private EditText addLabeledEditText(LinearLayout container, String label, String initialValue, int inputType, boolean topPad) {
@@ -2556,11 +2633,6 @@ public class MainActivity extends AppCompatActivity {
 
     private int clamp(int value) {
         return Math.max(0, Math.min(100, value));
-    }
-
-    private int clampLove(int value) {
-        int minVal = hasPartner() ? MIN_LOVE_RELATIONSHIP : 0;
-        return Math.max(minVal, Math.min(MAX_LOVE_RELATIONSHIP, value));
     }
 
     private int clampVolume(int volPercent) {
