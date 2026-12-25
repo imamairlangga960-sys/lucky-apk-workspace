@@ -1,10 +1,11 @@
-package com.ojeksurabaya04;
+package com.ojeksurabaya05;
 
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -50,6 +51,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private TextView tvClock, tvDriverStatus, tvBikeInfo;
     private TextView tvOrderInfo, tvLog;
     private Button btnFindOrder, btnStartRide, btnSpbu, btnHome, btnEatDrink, btnRest, btnSettings;
+
+    // Dialog aktif agar tidak keluar otomatis
+    private AlertDialog activeSpbuDialog;
+    private AlertDialog activeHomeDialog;
 
     // Status Tukang Ojek & SPBU
     private String driverName = "Pak Joko";
@@ -368,8 +373,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         return btn;
     }
 
+    private void dismissDialogSafely(AlertDialog dialog) {
+        if (dialog != null && dialog.isShowing()) {
+            dialog.dismiss();
+        }
+    }
+
     // ==========================================
-    // RUMAH & RUANGAN-RUANGANNYA
+    // RUMAH & RUANGAN-RUANGANNYA (TIDAK KELUAR OTOMATIS)
     // ==========================================
     private void openHomeDialog() {
         if (isRiding) {
@@ -377,19 +388,33 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             return;
         }
 
+        dismissDialogSafely(activeHomeDialog);
+
         String[] rooms = {
-                "Kamar Tidur (Istirahat total: Stamina +50, Lapar +5, Haus +5 - Gratis)",
-                "Dapur (Masak & makan: Lapar -65, Stamina +15 - Rp12.000)",
-                "Ruang Makan/Minum (Minum & camilan: Haus -70, Lapar -20 - Rp8.000)",
-                "Kamar Mandi (Mandi & segar: Haus -15, Stamina +20 - Gratis)",
-                "Garasi (Cek & rawat motor: BBM +0.25 L cadangan - Gratis)"
+                "Kamar Tidur (Stamina +50, Lapar +5, Haus +5 - Gratis)",
+                "Dapur (Lapar -65, Stamina +15 - Rp12.000)",
+                "Ruang Makan/Minum (Haus -70, Lapar -20 - Rp8.000)",
+                "Kamar Mandi (Haus -15, Stamina +20 - Gratis)",
+                "Garasi (BBM +0.25 L cadangan - Gratis)"
         };
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Rumah " + driverName + " - Pilih Ruangan");
-        builder.setItems(rooms, (dialog, which) -> useHomeRoom(which));
-        builder.setNegativeButton("Keluar Rumah", null);
-        builder.show();
+        builder.setTitle("Rumah " + driverName + " (Status: Saldo " + formatRupiah(saldo) + ", BBM " +
+                String.format(Locale.US, "%.2f", fuelLiters) + " L)");
+        builder.setCancelable(false);
+        builder.setItems(rooms, null);
+        builder.setNegativeButton("Keluar Rumah", (dialog, which) -> {
+            dismissDialogSafely(activeHomeDialog);
+            speakAndLog("Anda keluar dari rumah " + driverName + ".");
+        });
+
+        activeHomeDialog = builder.create();
+        activeHomeDialog.show();
+        activeHomeDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            useHomeRoom(position);
+            // Tetap di dalam rumah (refresh tampilan dialog tanpa keluar otomatis)
+            openHomeDialog();
+        });
     }
 
     private void useHomeRoom(int roomIndex) {
@@ -759,7 +784,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // SPBU: PERTALITE & PERTAMAX (1 - 5 LITER)
+    // SPBU: PERTALITE & PERTAMAX (TIDAK KELUAR OTOMATIS)
     // ==========================================
     private void openSpbuDialog() {
         if (isRiding) {
@@ -767,22 +792,34 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             return;
         }
 
+        dismissDialogSafely(activeSpbuDialog);
+
         String[] fuelOptions = {
                 "Pertalite (Rp10.000 / liter)",
                 "Pertamax (Rp10.000 / liter)"
         };
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(spbuName + " - Pilih Bahan Bakar");
-        builder.setItems(fuelOptions, (dialog, which) -> {
-            String selectedFuel = (which == 0) ? "Pertalite" : "Pertamax";
+        builder.setTitle(spbuName + " - Pilih Bahan Bakar (BBM: " +
+                String.format(Locale.US, "%.2f", fuelLiters) + " L)");
+        builder.setCancelable(false);
+        builder.setItems(fuelOptions, null);
+        builder.setNegativeButton("Keluar SPBU", (dialog, which) -> {
+            dismissDialogSafely(activeSpbuDialog);
+            speakAndLog("Anda keluar dari " + spbuName + ".");
+        });
+
+        activeSpbuDialog = builder.create();
+        activeSpbuDialog.show();
+        activeSpbuDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            String selectedFuel = (position == 0) ? "Pertalite" : "Pertamax";
             openLiterSelectionDialog(selectedFuel);
         });
-        builder.setNegativeButton("Batal", null);
-        builder.show();
     }
 
     private void openLiterSelectionDialog(String fuelName) {
+        dismissDialogSafely(activeSpbuDialog);
+
         final int[] literChoices = {1, 2, 3, 4, 5};
         String[] labels = new String[literChoices.length];
         for (int i = 0; i < literChoices.length; i++) {
@@ -792,13 +829,24 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle(spbuName + " - " + fuelName);
-        builder.setItems(labels, (dialog, which) -> {
-            int liters = literChoices[which];
-            buyFuel(fuelName, liters);
+        builder.setTitle(spbuName + " - " + fuelName + " (BBM: " +
+                String.format(Locale.US, "%.2f", fuelLiters) + "/" + (int) maxFuel + " L)");
+        builder.setCancelable(false);
+        builder.setItems(labels, null);
+        builder.setNeutralButton("Ganti BBM", (dialog, which) -> openSpbuDialog());
+        builder.setNegativeButton("Keluar SPBU", (dialog, which) -> {
+            dismissDialogSafely(activeSpbuDialog);
+            speakAndLog("Anda keluar dari " + spbuName + ".");
         });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openSpbuDialog());
-        builder.show();
+
+        activeSpbuDialog = builder.create();
+        activeSpbuDialog.show();
+        activeSpbuDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            int liters = literChoices[position];
+            buyFuel(fuelName, liters);
+            // Tetap di dalam menu SPBU agar tidak keluar otomatis
+            openLiterSelectionDialog(fuelName);
+        });
     }
 
     private void buyFuel(String fuelName, int liters) {
@@ -861,6 +909,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (status == TextToSpeech.SUCCESS) {
             int result = tts.setLanguage(new Locale("id", "ID"));
             if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build());
                 ttsReady = true;
                 applyTtsSettings();
             }
@@ -884,6 +936,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        dismissDialogSafely(activeSpbuDialog);
+        dismissDialogSafely(activeHomeDialog);
         handler.removeCallbacks(clockRunnable);
         if (rideRunnable != null) handler.removeCallbacks(rideRunnable);
         if (tts != null) {
