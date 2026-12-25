@@ -1,8 +1,7 @@
-package com.ojeksurabaya01;
+package com.ojeksurabaya02;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -61,8 +60,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     // Status Motor & BBM
     private final String bikeType = "Honda Supra X 125";
-    private double fuelLiters = 4.0;      // Maksimal tangki 4.5 liter
-    private final double maxFuel = 4.5;
+    private double fuelLiters = 4.0;      // Sisa awal
+    private final double maxFuel = 5.0;   // Maksimal tangki 5 liter
     private final int fuelPricePerLiter = 10000; // Rp10.000 per liter
 
     // Daftar Wilayah & Jarak
@@ -71,6 +70,22 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             "Sidoarjo Kota", "Waru Sidoarjo", "Krian Sidoarjo",
             "Mojokerto Kota", "Mojosari Mojokerto"
     };
+
+    // Data Penumpang Acak
+    private final String[] maleNames = {
+            "Budi", "Rizky", "Dimas", "Agus", "Hendra", "Fajar", "Bayu", "Arif"
+    };
+    private final String[] femaleNames = {
+            "Siti", "Dewi", "Ayu", "Rina", "Nadia", "Lestari", "Putri", "Mega"
+    };
+    private final String[] jobs = {
+            "Mahasiswa", "Pegawai Kantoran", "Pedagang Pasar", "Guru",
+            "Perawat", "Teknisi", "Barista", "Karyawan Pabrik"
+    };
+
+    private String passengerName = "";
+    private String passengerGender = "";
+    private String passengerJob = "";
 
     // Data Order Aktif
     private boolean hasOrder = false;
@@ -444,8 +459,20 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // CARI PENUMPANG & HITUNG TARIF SESUAI JARAK
+    // CARI PENUMPANG ACAK & HITUNG TARIF
     // ==========================================
+    private void generateRandomPassenger() {
+        boolean isMale = random.nextBoolean();
+        if (isMale) {
+            passengerGender = "Laki-laki";
+            passengerName = maleNames[random.nextInt(maleNames.length)];
+        } else {
+            passengerGender = "Perempuan";
+            passengerName = femaleNames[random.nextInt(femaleNames.length)];
+        }
+        passengerJob = jobs[random.nextInt(jobs.length)];
+    }
+
     private void findPassenger() {
         if (isRiding) {
             speakAndLog("Anda sedang mengantar penumpang, selesaikan dulu perjalanan ini.");
@@ -459,6 +486,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             speakAndLog("Stamina Anda terlalu rendah. Silakan istirahat terlebih dahulu.");
             return;
         }
+
+        generateRandomPassenger();
 
         int originIdx = random.nextInt(locations.length);
         int destIdx;
@@ -481,13 +510,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         currentFare = distanceKm * 2500;
         hasOrder = true;
 
-        String info = "Order Masuk!\nDari: " + origin + "\nTujuan: " + destination +
+        String info = "Order Masuk!\nPenumpang: " + passengerName + " (" + passengerGender + ", " + passengerJob + ")" +
+                "\nDari: " + origin + "\nTujuan: " + destination +
                 "\nJarak: " + distanceKm + " km\nTarif: " + formatRupiah(currentFare);
         tvOrderInfo.setText(info);
         btnStartRide.setEnabled(true);
 
-        speakAndLog("Orderan baru masuk! Penumpang dari " + origin + " menuju " + destination +
-                ". Jarak tempuh " + distanceKm + " kilometer. Ongkos " + currentFare + " rupiah. Tekan Mulai Antar Penumpang.");
+        speakAndLog("Orderan baru masuk! Penumpang bernama " + passengerName + ", jenis kelamin " + passengerGender +
+                ", pekerjaan " + passengerJob + ". Berangkat dari " + origin + " menuju " + destination +
+                ". Jarak " + distanceKm + " kilometer, ongkos " + currentFare + " rupiah.");
     }
 
     // ==========================================
@@ -510,7 +541,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnSpbu.setEnabled(false);
         btnSettings.setEnabled(false);
 
-        speakAndLog("Berangkat dari " + origin + " menuju " + destination + ". Hati-hati di jalan.");
+        speakAndLog("Mengantar " + passengerName + " dari " + origin + " menuju " + destination + ". Hati-hati di jalan.");
 
         rideRunnable = new Runnable() {
             @Override
@@ -522,7 +553,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 fuelLiters -= (step / 45.0);
                 if (fuelLiters < 0) fuelLiters = 0;
 
-                tvOrderInfo.setText("Sedang mengantar ke " + destination +
+                tvOrderInfo.setText("Mengantar " + passengerName + " (" + passengerJob + ") ke " + destination +
                         "\nProgres: " + progressKm + " / " + distanceKm + " km");
                 updateStatusUI();
 
@@ -546,7 +577,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         updateStatusUI();
 
-        String finishMsg = "Sampai di " + destination + "! Penumpang turun sendiri dan langsung membayar otomatis sebesar " +
+        String finishMsg = "Sampai di " + destination + "! " + passengerName + " turun sendiri dan langsung membayar otomatis sebesar " +
                 formatRupiah(currentFare) + ". Saldo Anda sekarang " + formatRupiah(saldo) + ".";
         tvOrderInfo.setText("Perjalanan Selesai!\n" + finishMsg);
 
@@ -558,7 +589,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // SPBU: PERTAMAX & PERTALITE (Rp10.000 / LITER)
+    // SPBU: PERTALITE & PERTAMAX (1 - 5 LITER)
     // ==========================================
     private void openSpbuDialog() {
         if (isRiding) {
@@ -575,27 +606,55 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setTitle(spbuName + " - Pilih Bahan Bakar");
         builder.setItems(fuelOptions, (dialog, which) -> {
             String selectedFuel = (which == 0) ? "Pertalite" : "Pertamax";
-            buyFuel(selectedFuel);
+            openLiterSelectionDialog(selectedFuel);
         });
         builder.setNegativeButton("Batal", null);
         builder.show();
     }
 
-    private void buyFuel(String fuelName) {
+    private void openLiterSelectionDialog(String fuelName) {
+        final int[] literChoices = {1, 2, 3, 4, 5};
+        String[] labels = new String[literChoices.length];
+        for (int i = 0; i < literChoices.length; i++) {
+            int liters = literChoices[i];
+            int totalCost = liters * fuelPricePerLiter;
+            labels[i] = "Beli " + liters + " liter (" + formatRupiah(totalCost) + ")";
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(spbuName + " - " + fuelName);
+        builder.setItems(labels, (dialog, which) -> {
+            int liters = literChoices[which];
+            buyFuel(fuelName, liters);
+        });
+        builder.setNegativeButton("Kembali", (dialog, which) -> openSpbuDialog());
+        builder.show();
+    }
+
+    private void buyFuel(String fuelName, int liters) {
         if (fuelLiters >= maxFuel) {
             speakAndLog("Tangki motor Anda sudah penuh.");
             return;
         }
-        if (saldo < fuelPricePerLiter) {
-            speakAndLog("Saldo tidak cukup untuk membeli 1 liter " + fuelName + " di " + spbuName + ".");
+        if (fuelLiters + liters > maxFuel + 0.001) {
+            speakAndLog("Melebihi kapasitas tangki maksimal " + (int) maxFuel + " liter. Sisa tangki saat ini " +
+                    String.format(Locale.US, "%.2f", fuelLiters) + " liter.");
             return;
         }
 
-        saldo -= fuelPricePerLiter;
-        fuelLiters = Math.min(maxFuel, fuelLiters + 1.0);
+        int totalCost = liters * fuelPricePerLiter;
+        if (saldo < totalCost) {
+            speakAndLog("Saldo tidak cukup untuk membeli " + liters + " liter " + fuelName +
+                    " seharga " + formatRupiah(totalCost) + ".");
+            return;
+        }
+
+        saldo -= totalCost;
+        fuelLiters = Math.min(maxFuel, fuelLiters + liters);
         updateStatusUI();
 
-        speakAndLog("Di " + spbuName + ", berhasil mengisi 1 liter " + fuelName + " seharga sepuluh ribu rupiah. Sisa BBM sekarang " +
+        speakAndLog("Di " + spbuName + ", berhasil membeli " + liters + " liter " + fuelName +
+                " seharga " + formatRupiah(totalCost) + ". Sisa BBM sekarang " +
                 String.format(Locale.US, "%.2f", fuelLiters) + " liter.");
     }
 
