@@ -1,4 +1,4 @@
-package com.ojeksurabaya07;
+package com.ojeksurabaya08;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -50,12 +50,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // UI Elements
     private TextView tvClock, tvDriverStatus, tvBikeInfo;
     private TextView tvOrderInfo, tvLog;
-    private Button btnFindOrder, btnStartRide, btnSpbu, btnHome, btnHospital, btnEatDrink, btnRest, btnSettings;
+    private Button btnFindOrder, btnStartRide, btnSpbu, btnHome, btnHospital, btnSupermarket, btnEatDrink, btnRest, btnSettings;
 
     // Dialog aktif agar tidak keluar otomatis
     private AlertDialog activeSpbuDialog;
     private AlertDialog activeHomeDialog;
     private AlertDialog activeHospitalDialog;
+    private AlertDialog activeSupermarketDialog;
 
     // Status Tukang Ojek & SPBU
     private String driverName = "Pak Joko";
@@ -64,6 +65,88 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private int lapar = 0;   // 0 = kenyang, 100 = sangat lapar
     private int haus = 0;    // 0 = segar, 100 = sangat haus
     private int saldo = 1000000; // Tabungan awal Rp1.000.000
+
+    // Stok Dapur & Swalayan
+    private int stapleStock = 1;     // Kebutuhan pokok dapur
+    private int spiceStock = 1;      // Bumbu masak
+    private int vegetableStock = 1;  // Sayur-sayuran
+    private int saltStock = 1;       // Garam
+    private int sugarStock = 1;      // Gula
+    private int chiliStock = 1;      // Cabai
+    private int veggiePackStock = 1; // Sayur-mayur paket
+    private int snackStock = 0;      // Stok cemilan
+    private int drinkStock = 0;      // Stok minuman
+
+    private static class GroceryItem {
+        final String name;
+        final int price;
+        final int category; // 0 = Pokok, 1 = Bumbu, 2 = Sayur, 3 = Cemilan, 4 = Minuman
+        final int tag;      // 0 = umum, 1 = garam, 2 = gula, 3 = cabai, 4 = sayur-mayur
+
+        GroceryItem(String name, int price, int category, int tag) {
+            this.name = name;
+            this.price = price;
+            this.category = category;
+            this.tag = tag;
+        }
+    }
+
+    // 0. Kebutuhan Pokok Dapur (harga disesuaikan)
+    private final GroceryItem[] stapleItems = {
+            new GroceryItem("Beras Premium 5kg", 75000, 0, 0),
+            new GroceryItem("Minyak Goreng 2L", 36000, 0, 0),
+            new GroceryItem("Telur Ayam 1kg", 28000, 0, 0),
+            new GroceryItem("Gula Pasir 1kg", 18000, 0, 2),
+            new GroceryItem("Gula Pasir 500g", 9500, 0, 2),
+            new GroceryItem("Gula Merah / Aren 500g", 14000, 0, 2),
+            new GroceryItem("Tepung Terigu 1kg", 13000, 0, 0)
+    };
+
+    // 1. Bumbu Masak (harga disesuaikan)
+    private final GroceryItem[] spiceItems = {
+            new GroceryItem("Garam Dapur 500g", 5000, 1, 1),
+            new GroceryItem("Cabai Rawit Merah 250g", 18000, 1, 3),
+            new GroceryItem("Cabai Merah Keriting 250g", 15000, 1, 3),
+            new GroceryItem("Bawang Merah & Bawang Putih", 16000, 1, 0),
+            new GroceryItem("Jahe, Kunyit & Lengkuas", 12000, 1, 0),
+            new GroceryItem("Garam, Merica & Ketumbar", 10000, 1, 1),
+            new GroceryItem("Kecap Manis, Saus & Terasi", 18000, 1, 0)
+    };
+
+    // 2. Sayur-Mayur (harga disesuaikan)
+    private final GroceryItem[] vegetableItems = {
+            new GroceryItem("Sayur-Mayur Campur (Bayam, Kangkung, Wortel)", 14000, 2, 4),
+            new GroceryItem("Sayur Asem & Lodeh Pack", 13000, 2, 4),
+            new GroceryItem("Bayam & Kangkung Segar", 7000, 2, 4),
+            new GroceryItem("Wortel & Kentang 500g", 12000, 2, 0),
+            new GroceryItem("Kol & Sawi Hijau", 9000, 2, 4),
+            new GroceryItem("Tomat, Timun & Daun Bawang", 8000, 2, 0)
+    };
+
+    // 3. Cemilan Indonesia (tanpa kue tradisional & gorengan)
+    private final GroceryItem[] snackItems = {
+            new GroceryItem("Keripik Singkong Pedas", 12000, 3, 0),
+            new GroceryItem("Keripik Pisang Cokelat", 14000, 3, 0),
+            new GroceryItem("Kacang Garuda / Dua Kelinci", 10000, 3, 0),
+            new GroceryItem("Wafer Cokelat / Keju", 9000, 3, 0),
+            new GroceryItem("Biskuit Malkist / Roma", 11000, 3, 0),
+            new GroceryItem("Kerupuk Udang / Putih", 8000, 3, 0),
+            new GroceryItem("Cokelat Batang", 15000, 3, 0)
+    };
+
+    // 4. Minuman Indonesia (harga disesuaikan)
+    private final GroceryItem[] drinkItems = {
+            new GroceryItem("Air Mineral Botol 600ml", 4000, 4, 0),
+            new GroceryItem("Teh Botol / Teh Kotak", 5000, 4, 0),
+            new GroceryItem("Kopi Susu Botol / Kaleng", 8000, 4, 0),
+            new GroceryItem("Es Jeruk Segar", 6000, 4, 0),
+            new GroceryItem("Jus Alpukat / Mangga", 12000, 4, 0),
+            new GroceryItem("Jamu Kunyit Asam / Beras Kencur", 10000, 4, 0),
+            new GroceryItem("Wedang Jahe / Bandrek", 9000, 4, 0),
+            new GroceryItem("Es Cendol / Dawet", 10000, 4, 0),
+            new GroceryItem("Susu UHT Full Cream", 7000, 4, 0),
+            new GroceryItem("Minuman Isotonik / Soda", 8000, 4, 0)
+    };
 
     // Status Sakit & Rumah Sakit
     private boolean isSick = false;
@@ -306,7 +389,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnStartRide.setOnClickListener(v -> startRide());
         rootLayout.addView(btnStartRide);
 
-        // Baris Tombol Pendukung 1 (SPBU, Rumah, Rumah Sakit)
+        // Baris Tombol Pendukung 1 (SPBU, Rumah, Rumah Sakit, Swalayan)
         LinearLayout actionRow1 = new LinearLayout(this);
         actionRow1.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams row1Params = new LinearLayout.LayoutParams(
@@ -324,9 +407,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnHome.setOnClickListener(v -> openHomeDialog());
         actionRow1.addView(btnHome);
 
-        btnHospital = createSmallButton("Rumah Sakit\n(Berobat)", "#C62828");
+        btnHospital = createSmallButton("rumah sakit", "#C62828");
         btnHospital.setOnClickListener(v -> openHospitalDialog());
         actionRow1.addView(btnHospital);
+
+        btnSupermarket = createSmallButton("swalayan", "#1976D2");
+        btnSupermarket.setOnClickListener(v -> openSupermarketDialog());
+        actionRow1.addView(btnSupermarket);
 
         rootLayout.addView(actionRow1);
 
@@ -405,11 +492,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btn.setTextColor(Color.WHITE);
         btn.setBackgroundColor(Color.parseColor(colorHex));
         btn.setAllCaps(false);
-        btn.setTextSize(12);
+        btn.setTextSize(11);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
         );
-        params.setMargins(4, 0, 4, 0);
+        params.setMargins(3, 0, 3, 0);
         btn.setLayoutParams(params);
         return btn;
     }
@@ -421,11 +508,132 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
+    // SWALAYAN (TIDAK KELUAR OTOMATIS)
+    // ==========================================
+    private void openSupermarketDialog() {
+        if (isRiding) {
+            speakAndLog("Tidak bisa ke Swalayan saat sedang mengantar penumpang.");
+            return;
+        }
+
+        dismissDialogSafely(activeSupermarketDialog);
+
+        String[] categories = {
+                "Kebutuhan Pokok Dapur (Stok: " + stapleStock + " | Gula: " + sugarStock + ")",
+                "Bumbu Masak (Garam: " + saltStock + " | Cabai: " + chiliStock + " | Bumbu: " + spiceStock + ")",
+                "Sayur-Mayur & Sayuran (Sayur-Mayur: " + veggiePackStock + " | Sayur: " + vegetableStock + ")",
+                "Cemilan Indonesia (Stok: " + snackStock + ")",
+                "Minuman Indonesia (Stok: " + drinkStock + ")"
+        };
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Swalayan - Saldo: " + formatRupiah(saldo));
+        builder.setCancelable(false);
+        builder.setItems(categories, null);
+        builder.setNegativeButton("Keluar Swalayan", (dialog, which) -> {
+            dismissDialogSafely(activeSupermarketDialog);
+            speakAndLog("Anda keluar dari Swalayan.");
+        });
+
+        activeSupermarketDialog = builder.create();
+        activeSupermarketDialog.show();
+        activeSupermarketDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            openGroceryCategoryDialog(position);
+        });
+    }
+
+    private void openGroceryCategoryDialog(int category) {
+        dismissDialogSafely(activeSupermarketDialog);
+
+        GroceryItem[] items;
+        String title;
+        if (category == 0) {
+            items = stapleItems;
+            title = "Kebutuhan Pokok Dapur (Pokok:" + stapleStock + " Gula:" + sugarStock + ")";
+        } else if (category == 1) {
+            items = spiceItems;
+            title = "Bumbu Masak (Garam:" + saltStock + " Cabai:" + chiliStock + " Bumbu:" + spiceStock + ")";
+        } else if (category == 2) {
+            items = vegetableItems;
+            title = "Sayur-Mayur (Paket:" + veggiePackStock + " Sayur:" + vegetableStock + ")";
+        } else if (category == 3) {
+            items = snackItems;
+            title = "Cemilan Indonesia (Stok:" + snackStock + ")";
+        } else {
+            items = drinkItems;
+            title = "Minuman Indonesia (Stok:" + drinkStock + ")";
+        }
+
+        String[] labels = new String[items.length];
+        for (int i = 0; i < items.length; i++) {
+            labels[i] = items[i].name + " - " + formatRupiah(items[i].price);
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(title + " | Saldo: " + formatRupiah(saldo));
+        builder.setCancelable(false);
+        builder.setItems(labels, null);
+        builder.setNeutralButton("Kembali", (dialog, which) -> openSupermarketDialog());
+        builder.setNegativeButton("Keluar Swalayan", (dialog, which) -> {
+            dismissDialogSafely(activeSupermarketDialog);
+            speakAndLog("Anda keluar dari Swalayan.");
+        });
+
+        activeSupermarketDialog = builder.create();
+        activeSupermarketDialog.show();
+        activeSupermarketDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
+            buyGroceryItem(items[position]);
+            openGroceryCategoryDialog(category);
+        });
+    }
+
+    private void buyGroceryItem(GroceryItem item) {
+        if (saldo < item.price) {
+            speakAndLog("Saldo tidak cukup untuk membeli " + item.name + " seharga " + formatRupiah(item.price) + ".");
+            return;
+        }
+
+        saldo -= item.price;
+        if (item.category == 0) {
+            stapleStock++;
+        } else if (item.category == 1) {
+            spiceStock++;
+        } else if (item.category == 2) {
+            vegetableStock++;
+        } else if (item.category == 3) {
+            snackStock++;
+            lapar = Math.max(0, lapar - 20);
+            stamina = Math.min(100, stamina + 8);
+        } else if (item.category == 4) {
+            drinkStock++;
+            haus = Math.max(0, haus - 35);
+            stamina = Math.min(100, stamina + 6);
+        }
+
+        if (item.tag == 1) saltStock++;
+        if (item.tag == 2) sugarStock++;
+        if (item.tag == 3) chiliStock++;
+        if (item.tag == 4) veggiePackStock++;
+
+        updateStatusUI();
+        if (item.category == 3) {
+            speakAndLog("Berhasil membeli cemilan " + item.name + " seharga " + formatRupiah(item.price) +
+                    ". Rasa lapar berkurang. Saldo tersisa " + formatRupiah(saldo) + ".");
+        } else if (item.category == 4) {
+            speakAndLog("Berhasil membeli minuman " + item.name + " seharga " + formatRupiah(item.price) +
+                    ". Rasa haus berkurang. Saldo tersisa " + formatRupiah(saldo) + ".");
+        } else {
+            speakAndLog("Berhasil membeli " + item.name + " di Swalayan seharga " + formatRupiah(item.price) +
+                    ". Saldo tersisa " + formatRupiah(saldo) + ".");
+        }
+    }
+
+    // ==========================================
     // RUMAH SAKIT & PENGOBATAN PENYAKIT
     // ==========================================
     private void triggerRandomIllnessIfNeeded() {
         if (isSick) return;
-        int chance = 18; // Dasar 18% setelah perjalanan
+        int chance = 18;
         if (stamina < 35 || lapar > 75 || haus > 75) {
             chance = 45;
         }
@@ -545,14 +753,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         String[] rooms = {
                 "Kamar Tidur (Stamina +50, Lapar +5, Haus +5 - Gratis)",
-                "Dapur (Lapar -65, Stamina +15 - Rp12.000)",
-                "Ruang Makan/Minum (Haus -70, Lapar -20 - Rp8.000)",
+                "Dapur (Pokok:" + stapleStock + " Garam:" + saltStock + " Gula:" + sugarStock +
+                        " Cabai:" + chiliStock + " Sayur-Mayur:" + veggiePackStock + ")",
+                "Ruang Makan/Minum (Cemilan:" + snackStock + " Minuman:" + drinkStock + ")",
                 "Kamar Mandi (Haus -15, Stamina +20 - Gratis)",
                 "Garasi (BBM +0.25 L cadangan - Gratis)"
         };
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Rumah " + driverName + " (Status: Saldo " + formatRupiah(saldo) + ", BBM " +
+        builder.setTitle("Rumah " + driverName + " (Saldo " + formatRupiah(saldo) + ", BBM " +
                 String.format(Locale.US, "%.2f", fuelLiters) + " L)");
         builder.setCancelable(false);
         builder.setItems(rooms, null);
@@ -571,7 +780,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void useHomeRoom(int roomIndex) {
         switch (roomIndex) {
-            case 0: // Kamar Tidur
+            case 0:
                 stamina = Math.min(100, stamina + 50);
                 lapar = Math.min(100, lapar + 5);
                 haus = Math.min(100, haus + 5);
@@ -579,38 +788,73 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 speakAndLog("Di Kamar Tidur, Anda beristirahat nyenyak. Stamina sekarang " + stamina + " persen.");
                 break;
 
-            case 1: // Dapur
-                if (saldo < 12000) {
-                    speakAndLog("Saldo tidak cukup untuk belanja bahan masakan di Dapur.");
-                    return;
+            case 1:
+                if (stapleStock > 0 && spiceStock > 0 && vegetableStock > 0) {
+                    stapleStock--;
+                    spiceStock--;
+                    vegetableStock--;
+                    if (saltStock > 0) saltStock--;
+                    if (chiliStock > 0) chiliStock--;
+                    if (veggiePackStock > 0) veggiePackStock--;
+                    lapar = Math.max(0, lapar - 85);
+                    stamina = Math.min(100, stamina + 25);
+                    updateStatusUI();
+                    speakAndLog("Di Dapur, Anda memasak hidangan lengkap pakai bahan pokok, garam, cabai, dan sayur-mayur. " +
+                            "Rasa lapar sangat berkurang, stamina " + stamina + " persen.");
+                } else {
+                    if (saldo < 12000) {
+                        speakAndLog("Stok dapur belum lengkap dan saldo tidak cukup untuk masak darurat.");
+                        return;
+                    }
+                    saldo -= 12000;
+                    lapar = Math.max(0, lapar - 65);
+                    stamina = Math.min(100, stamina + 15);
+                    updateStatusUI();
+                    speakAndLog("Di Dapur, stok swalayan kurang lengkap sehingga masak darurat Rp12.000. " +
+                            "Saldo tersisa " + formatRupiah(saldo) + ".");
                 }
-                saldo -= 12000;
-                lapar = Math.max(0, lapar - 65);
-                stamina = Math.min(100, stamina + 15);
-                updateStatusUI();
-                speakAndLog("Di Dapur, Anda memasak dan makan. Rasa lapar berkurang, saldo tersisa " + formatRupiah(saldo) + ".");
                 break;
 
-            case 2: // Ruang Makan / Minum
-                if (saldo < 8000) {
-                    speakAndLog("Saldo tidak cukup untuk minuman dan camilan di Ruang Makan.");
-                    return;
+            case 2:
+                if (snackStock > 0 || drinkStock > 0) {
+                    if (snackStock > 0) {
+                        snackStock--;
+                        lapar = Math.max(0, lapar - 35);
+                    }
+                    if (drinkStock > 0) {
+                        drinkStock--;
+                        haus = Math.max(0, haus - 60);
+                    }
+                    stamina = Math.min(100, stamina + 15);
+                    updateStatusUI();
+                    speakAndLog("Di Ruang Makan, Anda menikmati stok cemilan dan minuman dari Swalayan.");
+                } else {
+                    if (saldo < 8000) {
+                        speakAndLog("Saldo tidak cukup untuk minuman dan camilan di Ruang Makan.");
+                        return;
+                    }
+                    saldo -= 8000;
+                    if (sugarStock > 0) {
+                        sugarStock--;
+                        haus = Math.max(0, haus - 80);
+                        lapar = Math.max(0, lapar - 25);
+                    } else {
+                        haus = Math.max(0, haus - 70);
+                        lapar = Math.max(0, lapar - 20);
+                    }
+                    updateStatusUI();
+                    speakAndLog("Di Ruang Makan, Anda minum dan menikmati camilan. Rasa haus hilang, saldo tersisa " + formatRupiah(saldo) + ".");
                 }
-                saldo -= 8000;
-                haus = Math.max(0, haus - 70);
-                lapar = Math.max(0, lapar - 20);
-                updateStatusUI();
-                speakAndLog("Di Ruang Makan, Anda minum dan menikmati camilan. Rasa haus hilang, saldo tersisa " + formatRupiah(saldo) + ".");
                 break;
 
-            case 3: // Kamar Mandi
+            case 3:
                 haus = Math.max(0, haus - 15);
                 stamina = Math.min(100, stamina + 20);
                 updateStatusUI();
                 speakAndLog("Di Kamar Mandi, Anda mandi air segar. Badan terasa lebih bugar, stamina " + stamina + " persen.");
                 break;
 
-            case 4: // Garasi
+            case 4:
                 if (fuelLiters >= maxFuel) {
                     speakAndLog("Di Garasi, tangki motor sudah penuh.");
                     return;
@@ -885,6 +1129,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnSpbu.setEnabled(false);
         btnHome.setEnabled(false);
         btnHospital.setEnabled(false);
+        btnSupermarket.setEnabled(false);
         btnSettings.setEnabled(false);
 
         String passengerLabel = getPassengerFullLabel();
@@ -936,6 +1181,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnSpbu.setEnabled(true);
         btnHome.setEnabled(true);
         btnHospital.setEnabled(true);
+        btnSupermarket.setEnabled(true);
         btnSettings.setEnabled(true);
 
         speakAndLog(finishMsg);
@@ -1097,6 +1343,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeSpbuDialog);
         dismissDialogSafely(activeHomeDialog);
         dismissDialogSafely(activeHospitalDialog);
+        dismissDialogSafely(activeSupermarketDialog);
         handler.removeCallbacks(clockRunnable);
         if (rideRunnable != null) handler.removeCallbacks(rideRunnable);
         if (tts != null) {
