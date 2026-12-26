@@ -1,4 +1,4 @@
-package com.ojeksurabaya05;
+package com.ojeksurabaya06;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -272,11 +272,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         // ==========================================
         // TOMBOL AKSI UTAMA
         // ==========================================
-        btnFindOrder = createStyledButton("Cari Penumpang (Surabaya - Sidoarjo - Mojokerto)", "#0288D1");
+        btnFindOrder = createStyledButton("cari older", "#0288D1");
         btnFindOrder.setOnClickListener(v -> findPassenger());
         rootLayout.addView(btnFindOrder);
 
-        btnStartRide = createStyledButton("Mulai Antar Penumpang", "#388E3C");
+        btnStartRide = createStyledButton("Antarkan penumpang", "#388E3C");
         btnStartRide.setEnabled(false);
         btnStartRide.setOnClickListener(v -> startRide());
         rootLayout.addView(btnStartRide);
@@ -295,7 +295,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnSpbu.setOnClickListener(v -> openSpbuDialog());
         actionRow.addView(btnSpbu);
 
-        btnHome = createSmallButton("Rumah\n(Ruangan)", "#00796B");
+        btnHome = createSmallButton("rumah", "#00796B");
         btnHome.setOnClickListener(v -> openHomeDialog());
         actionRow.addView(btnHome);
 
