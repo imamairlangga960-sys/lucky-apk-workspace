@@ -1,4 +1,4 @@
-package com.ojeksurabaya017;
+package com.ojeksurabaya018;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -35,6 +35,9 @@ import java.util.Random;
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
 
     private static final String PREFS_NAME = "OjekGamePrefs";
+    private static final String KEY_FIRST_LAUNCH = "first_launch_done";
+    private static final long INITIAL_SALDO = 300_000_000L;
+
     private static final String KEY_DRIVER_NAME = "driver_name";
     private static final String KEY_SPBU_NAME = "spbu_name";
     private static final String KEY_SUPERMARKET_NAME = "supermarket_name";
@@ -92,7 +95,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // UI Elements
     private TextView tvClock, tvDriverStatus, tvBikeInfo;
     private TextView tvOrderInfo, tvLog;
-    private Button btnFindOrder, btnStartRide, btnSwitchVehicle, btnSpbu, btnHome, btnHospital, btnSupermarket, btnGeneralStore, btnShowroom, btnBackpack, btnRest, btnSettings;
+    private Button btnFindOrder, btnStartRide, btnSwitchVehicle, btnCheckBalance, btnSpbu, btnHome, btnHospital, btnSupermarket, btnGeneralStore, btnShowroom, btnBackpack, btnRest, btnSettings;
 
     // Dialog aktif
     private AlertDialog activeSpbuDialog;
@@ -120,7 +123,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private int lapar = 0;
     private int haus = 0;
     private int mulas = 0;
-    private long saldo = 1_000_000L;
+    private long saldo = INITIAL_SALDO;
 
     // Stok Dapur, Mandi & Swalayan
     private int stapleStock = 1;
@@ -453,11 +456,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         startClock();
         updateStatusUI();
 
-        tvOrderInfo.setText("Posisi saat ini: " + locations[currentDriverLocationIdx].name +
+        tvOrderInfo.setText("Titik jemput saat ini: " + locations[currentDriverLocationIdx].name +
                 "\nKendaraan: " + getActiveVehicleLabel() +
+                "\nSaldo: " + formatRupiah(saldo) +
                 "\nStatus: Menunggu orderan penumpang...");
 
-        speakAndLog("Halo " + driverName + ". Selamat bekerja di wilayah Jawa Timur.");
+        speakAndLog("Halo " + driverName + ". Selamat bekerja di wilayah Jawa Timur. Saldo awal " +
+                formatSpokenRupiah(saldo) + ".");
     }
 
     private String getActiveVehicleLabel() {
@@ -473,6 +478,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void loadSavedSettings() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        boolean firstLaunchDone = prefs.getBoolean(KEY_FIRST_LAUNCH, false);
+
         driverName = prefs.getString(KEY_DRIVER_NAME, "Pak Joko");
         spbuName = prefs.getString(KEY_SPBU_NAME, "SPBU Pertamina");
         supermarketName = prefs.getString(KEY_SUPERMARKET_NAME, "Swalayan");
@@ -483,7 +490,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         ttsVolume = prefs.getFloat(KEY_TTS_VOLUME, 1.0f);
         ttsRate = prefs.getFloat(KEY_TTS_RATE, 1.0f);
 
-        saldo = prefs.getLong(KEY_SALDO, 1_000_000L);
+        if (!firstLaunchDone) {
+            saldo = INITIAL_SALDO;
+            prefs.edit().putBoolean(KEY_FIRST_LAUNCH, true).putLong(KEY_SALDO, saldo).apply();
+        } else {
+            saldo = prefs.getLong(KEY_SALDO, INITIAL_SALDO);
+        }
+
         stamina = prefs.getInt(KEY_STAMINA, 100);
         lapar = prefs.getInt(KEY_LAPAR, 0);
         haus = prefs.getInt(KEY_HAUS, 0);
@@ -551,6 +564,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private void saveSettings() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         prefs.edit()
+                .putBoolean(KEY_FIRST_LAUNCH, true)
                 .putString(KEY_DRIVER_NAME, driverName)
                 .putString(KEY_SPBU_NAME, spbuName)
                 .putString(KEY_SUPERMARKET_NAME, supermarketName)
@@ -656,7 +670,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         tvOrderInfo.setLayoutParams(orderParams);
         rootLayout.addView(tvOrderInfo);
 
-        btnFindOrder = createStyledButton("Cari Order", "#0288D1");
+        btnFindOrder = createStyledButton("Cari Order (Titik Terakhir)", "#0288D1");
         btnFindOrder.setOnClickListener(v -> findPassenger());
         rootLayout.addView(btnFindOrder);
 
@@ -665,9 +679,36 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnStartRide.setOnClickListener(v -> startRide());
         rootLayout.addView(btnStartRide);
 
-        btnSwitchVehicle = createStyledButton("Mode: Motor (Ganti Motor/Mobil)", "#6A1B9A");
+        LinearLayout modeBalanceRow = new LinearLayout(this);
+        modeBalanceRow.setOrientation(LinearLayout.HORIZONTAL);
+        modeBalanceRow.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        btnSwitchVehicle = new Button(this);
+        btnSwitchVehicle.setText("Mode: Motor");
+        btnSwitchVehicle.setTextColor(Color.WHITE);
+        btnSwitchVehicle.setBackgroundColor(Color.parseColor("#6A1B9A"));
+        btnSwitchVehicle.setAllCaps(false);
+        btnSwitchVehicle.setTextSize(12);
+        LinearLayout.LayoutParams switchParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2.0f);
+        switchParams.setMargins(0, 0, 6, 10);
+        btnSwitchVehicle.setLayoutParams(switchParams);
         btnSwitchVehicle.setOnClickListener(v -> toggleVehicleMode());
-        rootLayout.addView(btnSwitchVehicle);
+        modeBalanceRow.addView(btnSwitchVehicle);
+
+        btnCheckBalance = new Button(this);
+        btnCheckBalance.setText("Cek Saldo");
+        btnCheckBalance.setTextColor(Color.WHITE);
+        btnCheckBalance.setBackgroundColor(Color.parseColor("#00695C"));
+        btnCheckBalance.setAllCaps(false);
+        btnCheckBalance.setTextSize(12);
+        LinearLayout.LayoutParams balParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
+        balParams.setMargins(6, 0, 0, 10);
+        btnCheckBalance.setLayoutParams(balParams);
+        btnCheckBalance.setOnClickListener(v -> speakLastBalance());
+        modeBalanceRow.addView(btnCheckBalance);
+
+        rootLayout.addView(modeBalanceRow);
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
@@ -762,6 +803,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         updateStatusUI();
     }
 
+    private void speakLastBalance() {
+        speakAndLog("Saldo terakhir Anda adalah " + formatSpokenRupiah(saldo) + ".");
+    }
+
     private Button createStyledButton(String text, String colorHex) {
         Button btn = new Button(this);
         btn.setText(text);
@@ -815,6 +860,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnFindOrder.setEnabled(enabled);
         btnStartRide.setEnabled(enabled && hasOrder);
         btnSwitchVehicle.setEnabled(enabled);
+        btnCheckBalance.setEnabled(enabled);
         btnSpbu.setEnabled(enabled);
         btnHome.setEnabled(enabled);
         btnHospital.setEnabled(enabled);
@@ -891,7 +937,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void buyVehicle(VehicleItem v) {
         if (saldo < v.price) {
-            speakAndLog("Saldo tidak cukup untuk membeli " + v.brand + " " + v.model + ".");
+            speakAndLog("Saldo tidak cukup untuk membeli " + v.brand + " " + v.model + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
             return;
         }
         saldo -= v.price;
@@ -913,7 +959,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         refreshLocationButtonLabels();
         updateStatusUI();
         speakAndLog("Selamat! Anda membeli " + (v.isCar ? "mobil " : "motor ") + v.brand + " " + v.model +
-                " di " + showroomName + ".");
+                " di " + showroomName + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
     }
 
     // ==========================================
@@ -1028,7 +1074,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .setItems(labels, (d, which) -> {
                     StoreItem item = items[which];
                     if (saldo < item.price) {
-                        speakAndLog("Saldo tidak cukup.");
+                        speakAndLog("Saldo tidak cukup. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                         return;
                     }
                     saldo -= item.price;
@@ -1050,7 +1096,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     }
                     saveSettings();
                     updateStatusUI();
-                    speakAndLog("Membeli " + item.name + " di " + generalStoreName + ".");
+                    speakAndLog("Membeli " + item.name + " di " + generalStoreName + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                     openStoreItems(cat);
                 })
                 .setNegativeButton("Kembali", (d, w) -> openGeneralStoreDialog())
@@ -1104,7 +1150,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .setItems(labels, (d, which) -> {
                     GroceryItem item = items[which];
                     if (saldo < item.price) {
-                        speakAndLog("Saldo tidak cukup.");
+                        speakAndLog("Saldo tidak cukup. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                         return;
                     }
                     saldo -= item.price;
@@ -1127,7 +1173,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     if (item.tag == 4) veggiePackStock++;
                     saveSettings();
                     updateStatusUI();
-                    speakAndLog("Membeli " + item.name + " di " + supermarketName + ".");
+                    speakAndLog("Membeli " + item.name + " di " + supermarketName + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                     openGroceryItems(cat);
                 })
                 .setNegativeButton("Kembali", (d, w) -> openSupermarketDialog())
@@ -1170,7 +1216,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 stamina = Math.max(stamina, 65);
                 saveSettings();
                 updateStatusUI();
-                speakAndLog("Sembuh dari " + currentIllness + " di " + hospitalName + ".");
+                speakAndLog("Sembuh dari " + currentIllness + " di " + hospitalName + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
             }
         });
         builder.setNegativeButton("Keluar", (dialog, which) -> dismissDialogSafely(activeHospitalDialog));
@@ -1285,9 +1331,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                             triggerOvereatingMulasIfNeeded(!m.isDrink);
                             saveSettings();
                             updateStatusUI();
-                            speakAndLog("Menyantap masakan instan " + m.name + ".");
+                            speakAndLog("Menyantap masakan instan " + m.name + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                         } else {
-                            speakAndLog("Saldo tidak cukup.");
+                            speakAndLog("Saldo tidak cukup. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                         }
                         openKitchenDialog();
                     })
@@ -1402,6 +1448,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         passengerName = isMale ? maleNames[random.nextInt(maleNames.length)] : femaleNames[random.nextInt(femaleNames.length)];
         passengerJob = jobs[random.nextInt(jobs.length)];
 
+        // Selalu jemput di titik terakhir penurunan penumpang
         originIdx = currentDriverLocationIdx;
         boolean carMode = usingCar && hasCar;
 
@@ -1435,10 +1482,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         tvOrderInfo.setText("Kendaraan: " + getActiveVehicleLabel() +
                 "\nPenumpang: " + passengerCount + " orang (Ketua: " + passengerTitle + " " + passengerName + ", " + passengerJob + ")" +
-                "\nDari: " + origin + "\nKe: " + destination +
+                "\nJemput di (titik terakhir): " + origin + "\nKe: " + destination +
                 "\nJarak: " + distanceKm + " km | Tarif: " + formatRupiah(currentFare));
-        speakAndLog("Order masuk untuk " + passengerCount + " penumpang dengan " + getActiveVehicleLabel() +
-                " ke " + destination + ". Tarif " + formatRupiah(currentFare) + ".");
+        speakAndLog("Penjemputan di " + origin + ". Order masuk untuk " + passengerCount + " penumpang dengan " +
+                getActiveVehicleLabel() + " ke " + destination + ". Tarif " + formatSpokenRupiah(currentFare) + ".");
     }
 
     private void startRide() {
@@ -1477,7 +1524,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         saveSettings();
         updateStatusUI();
         setActionButtonsEnabled(true);
-        speakAndLog("Sampai di " + destination + ". Tarif " + formatRupiah(currentFare) + " diterima.");
+
+        tvOrderInfo.setText("Titik jemput berikutnya: " + locations[currentDriverLocationIdx].name +
+                "\nKendaraan: " + getActiveVehicleLabel() +
+                "\nSaldo terakhir: " + formatRupiah(saldo) +
+                "\nStatus: Menunggu orderan penumpang...");
+
+        speakAndLog("Sampai di " + destination + ". Tarif " + formatSpokenRupiah(currentFare) +
+                " diterima. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
         triggerRandomIllnessIfNeeded();
     }
 
@@ -1509,9 +1563,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     fuelLiters = Math.min(maxFuel, fuelLiters + liters);
                     saveSettings();
                     updateStatusUI();
-                    speakAndLog("Mengisi " + liters + " liter di " + spbuName + ".");
+                    speakAndLog("Mengisi " + liters + " liter di " + spbuName + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                 } else {
-                    speakAndLog("Saldo tidak cukup atau tangki sudah penuh.");
+                    speakAndLog("Saldo tidak cukup atau tangki sudah penuh. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                 }
                 openSpbuDialog();
             }
@@ -1639,6 +1693,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private String formatRupiah(long amount) {
         return rupiahFormat.format(amount).replace(",00", "");
+    }
+
+    private String formatSpokenRupiah(long amount) {
+        if (amount >= 1_000_000L && amount % 1_000_000L == 0L) {
+            return (amount / 1_000_000L) + " juta rupiah";
+        }
+        return amount + " rupiah";
     }
 
     @Override
