@@ -123,13 +123,16 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             new GroceryItem("Tomat, Timun & Daun Bawang", 8000, 2, 0)
     };
 
-    // 3. Cemilan Indonesia (tanpa kue tradisional & gorengan)
+    // 3. Cemilan Indonesia (harga disesuaikan)
     private final GroceryItem[] snackItems = {
             new GroceryItem("Keripik Singkong Pedas", 12000, 3, 0),
             new GroceryItem("Keripik Pisang Cokelat", 14000, 3, 0),
             new GroceryItem("Kacang Garuda / Dua Kelinci", 10000, 3, 0),
             new GroceryItem("Wafer Cokelat / Keju", 9000, 3, 0),
             new GroceryItem("Biskuit Malkist / Roma", 11000, 3, 0),
+            new GroceryItem("Lemper & Risoles (Pack)", 15000, 3, 0),
+            new GroceryItem("Kue Lapis & Ondeh-Ondeh", 12000, 3, 0),
+            new GroceryItem("Gorengan Campur (Tahu, Tempe, Bakwan)", 10000, 3, 0),
             new GroceryItem("Kerupuk Udang / Putih", 8000, 3, 0),
             new GroceryItem("Cokelat Batang", 15000, 3, 0)
     };
