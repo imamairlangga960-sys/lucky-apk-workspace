@@ -1,4 +1,4 @@
-package com.ojeksurabaya012;
+package com.ojeksurabaya013;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -168,30 +168,32 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         final int price;
         final boolean isCar;
         final double tankCapacity;
+        final int passengerCapacity;
 
-        VehicleItem(String brand, String model, int price, boolean isCar, double tankCapacity) {
+        VehicleItem(String brand, String model, int price, boolean isCar, double tankCapacity, int passengerCapacity) {
             this.brand = brand;
             this.model = model;
             this.price = price;
             this.isCar = isCar;
             this.tankCapacity = tankCapacity;
+            this.passengerCapacity = passengerCapacity;
         }
     }
 
     private final VehicleItem[] motorCatalog = {
-            new VehicleItem("Honda", "Beat CBS", 18500000, false, 4.2),
-            new VehicleItem("Yamaha", "Mio M3 125", 17800000, false, 4.2),
-            new VehicleItem("Honda", "Supra X 125", 19900000, false, 5.0),
-            new VehicleItem("Yamaha", "NMAX 155", 32500000, false, 7.1),
-            new VehicleItem("Honda", "PCX 160", 33800000, false, 8.1)
+            new VehicleItem("Honda", "Beat CBS", 18500000, false, 4.2, 1),
+            new VehicleItem("Yamaha", "Mio M3 125", 17800000, false, 4.2, 1),
+            new VehicleItem("Honda", "Supra X 125", 19900000, false, 5.0, 1),
+            new VehicleItem("Yamaha", "NMAX 155", 32500000, false, 7.1, 1),
+            new VehicleItem("Honda", "PCX 160", 33800000, false, 8.1, 1)
     };
 
     private final VehicleItem[] carCatalog = {
-            new VehicleItem("Daihatsu", "Sigra 1.0 D", 138000000, true, 36.0),
-            new VehicleItem("Toyota", "Agya 1.2 E", 167000000, true, 33.0),
-            new VehicleItem("Honda", "Brio Satya S", 168000000, true, 35.0),
-            new VehicleItem("Toyota", "Avanza 1.3 E", 239000000, true, 43.0),
-            new VehicleItem("Mitsubishi", "Xpander GLS", 265000000, true, 45.0)
+            new VehicleItem("Daihatsu", "Sigra 1.0 D", 138000000, true, 36.0, 4),
+            new VehicleItem("Toyota", "Agya 1.2 E", 167000000, true, 33.0, 3),
+            new VehicleItem("Honda", "Brio Satya S", 168000000, true, 35.0, 3),
+            new VehicleItem("Toyota", "Avanza 1.3 E", 239000000, true, 43.0, 6),
+            new VehicleItem("Mitsubishi", "Xpander GLS", 265000000, true, 45.0, 6)
     };
 
     // Menu Dapur Indonesia
@@ -380,27 +382,40 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         final String name;
         final int zone;
         final int posKm;
+        final boolean carOnlyEastJava;
 
-        LocationPoint(String name, int zone, int posKm) {
+        LocationPoint(String name, int zone, int posKm, boolean carOnlyEastJava) {
             this.name = name;
             this.zone = zone;
             this.posKm = posKm;
+            this.carOnlyEastJava = carOnlyEastJava;
         }
     }
 
     private final LocationPoint[] locations = {
-            new LocationPoint("Stasiun Gubeng, Surabaya", 0, 8),
-            new LocationPoint("Stasiun Pasar Turi, Surabaya", 0, 6),
-            new LocationPoint("Terminal Bungurasih (Purabaya), Surabaya", 0, 20),
-            new LocationPoint("Tunjungan Plaza, Surabaya Pusat", 0, 9),
-            new LocationPoint("Royal Plaza, Surabaya Selatan", 0, 15),
-            new LocationPoint("Kebun Binatang Surabaya, Wonokromo", 0, 14),
-            new LocationPoint("Alun-Alun Sidoarjo Kota", 1, 28),
-            new LocationPoint("Stasiun Sidoarjo Kota", 1, 29),
-            new LocationPoint("Lippo Plaza Sidoarjo", 1, 27),
-            new LocationPoint("Alun-Alun Mojokerto Kota", 2, 52),
-            new LocationPoint("Stasiun Mojokerto Kota", 2, 51),
-            new LocationPoint("Situs Trowulan (Majapahit), Mojokerto", 2, 62)
+            new LocationPoint("Stasiun Gubeng, Surabaya", 0, 8, false),
+            new LocationPoint("Stasiun Pasar Turi, Surabaya", 0, 6, false),
+            new LocationPoint("Terminal Bungurasih (Purabaya), Surabaya", 0, 20, false),
+            new LocationPoint("Tunjungan Plaza, Surabaya Pusat", 0, 9, false),
+            new LocationPoint("Royal Plaza, Surabaya Selatan", 0, 15, false),
+            new LocationPoint("Kebun Binatang Surabaya, Wonokromo", 0, 14, false),
+            new LocationPoint("Alun-Alun Sidoarjo Kota", 1, 28, false),
+            new LocationPoint("Stasiun Sidoarjo Kota", 1, 29, false),
+            new LocationPoint("Lippo Plaza Sidoarjo", 1, 27, false),
+            new LocationPoint("Alun-Alun Mojokerto Kota", 2, 52, false),
+            new LocationPoint("Stasiun Mojokerto Kota", 2, 51, false),
+            new LocationPoint("Situs Trowulan (Majapahit), Mojokerto", 2, 62, false),
+            // Perluasan rute Jawa Timur khusus mobil
+            new LocationPoint("Alun-Alun Gresik", 1, 26, true),
+            new LocationPoint("Kota Pasuruan", 2, 66, true),
+            new LocationPoint("Kota Malang (Kayutangan)", 3, 95, true),
+            new LocationPoint("Kota Batu (Alun-Alun)", 3, 108, true),
+            new LocationPoint("Kota Kediri (Simpang Lima Gumul)", 3, 128, true),
+            new LocationPoint("Kota Blitar", 4, 165, true),
+            new LocationPoint("Kota Probolinggo", 3, 105, true),
+            new LocationPoint("Kota Madiun", 4, 168, true),
+            new LocationPoint("Kabupaten Jember", 5, 200, true),
+            new LocationPoint("Kabupaten Banyuwangi", 6, 290, true)
     };
 
     private int currentDriverLocationIdx = 0;
@@ -415,6 +430,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private String passengerName = "";
     private String passengerGender = "";
     private String passengerJob = "";
+    private int passengerCount = 1;
 
     private boolean hasOrder = false;
     private boolean isRiding = false;
@@ -447,11 +463,18 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 "\nKendaraan: " + getActiveVehicleLabel() +
                 "\nStatus: Menunggu orderan penumpang...");
 
-        speakAndLog("Halo " + driverName + ". Selamat bekerja di wilayah Surabaya, Sidoarjo, dan Mojokerto.");
+        speakAndLog("Halo " + driverName + ". Selamat bekerja di wilayah Jawa Timur.");
     }
 
     private String getActiveVehicleLabel() {
         return usingCar && hasCar ? "Mobil " + carName : "Motor " + bikeType;
+    }
+
+    private int getActiveCarPassengerCapacity() {
+        String lower = carName.toLowerCase(Locale.ROOT);
+        if (lower.contains("avanza") || lower.contains("xpander")) return 6;
+        if (lower.contains("sigra")) return 4;
+        return 3;
     }
 
     private void loadSavedSettings() {
@@ -755,7 +778,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
             usingCar = true;
             activeVehicleParkedInGarage = garageCars.contains(carName);
-            speakAndLog("Sekarang Anda memakai mobil " + carName + ".");
+            speakAndLog("Sekarang Anda memakai mobil " + carName + ". Rute diperluas ke Jawa Timur dan bisa bawa rombongan.");
         } else {
             usingCar = false;
             activeVehicleParkedInGarage = garageMotors.contains(bikeType);
@@ -839,6 +862,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeGarageDialog);
 
         String[] options = {
+                "Ambil motor atau mobil",
                 "Pakai motor",
                 "Naik mobil",
                 "Jual kendaraan"
@@ -856,8 +880,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setCancelable(false);
         builder.setItems(options, (dialog, which) -> {
             if (which == 0) {
-                openGarageMotorChoiceDialog();
+                openTakeVehicleFromGarageDialog();
             } else if (which == 1) {
+                openGarageMotorChoiceDialog();
+            } else if (which == 2) {
                 useGarageCar();
             } else {
                 openSellVehicleDialog();
@@ -868,6 +894,61 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             openGarageDialog();
         });
         builder.setNegativeButton("Tutup", (dialog, which) -> dismissDialogSafely(activeGarageDialog));
+
+        activeGarageDialog = builder.create();
+        activeGarageDialog.show();
+    }
+
+    private void openTakeVehicleFromGarageDialog() {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeGarageDialog);
+
+        String[] opts = {
+                "Ambil motor dari garasi (" + garageMotors.size() + "/" + GARAGE_MOTOR_CAPACITY + ")",
+                "Ambil mobil dari garasi (" + garageCars.size() + "/" + GARAGE_CAR_CAPACITY + ")"
+        };
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Ambil Kendaraan dari Garasi");
+        builder.setCancelable(false);
+        builder.setItems(opts, (dialog, which) -> {
+            if (which == 0) {
+                if (garageMotors.isEmpty()) {
+                    speakAndLog("Tidak ada motor di dalam garasi.");
+                    openTakeVehicleFromGarageDialog();
+                    return;
+                }
+                String[] motorList = garageMotors.toArray(new String[0]);
+                new AlertDialog.Builder(this)
+                        .setTitle("Pilih Motor")
+                        .setItems(motorList, (d, idx) -> {
+                            String chosen = garageMotors.remove(idx);
+                            bikeType = chosen;
+                            usingCar = false;
+                            activeVehicleParkedInGarage = false;
+                            saveSettings();
+                            updateStatusUI();
+                            speakAndLog("Motor " + chosen + " diambil dari garasi.");
+                        })
+                        .setNegativeButton("Kembali", (d, w) -> openTakeVehicleFromGarageDialog())
+                        .show();
+            } else {
+                if (garageCars.isEmpty()) {
+                    speakAndLog("Tidak ada mobil di dalam garasi.");
+                    openTakeVehicleFromGarageDialog();
+                    return;
+                }
+                String chosen = garageCars.remove(0);
+                carName = chosen;
+                hasCar = true;
+                usingCar = true;
+                activeVehicleParkedInGarage = false;
+                saveSettings();
+                updateStatusUI();
+                speakAndLog("Mobil " + chosen + " diambil dari garasi.");
+            }
+        });
+        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
 
         activeGarageDialog = builder.create();
         activeGarageDialog.show();
@@ -1116,7 +1197,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         for (int i = 0; i < list.length; i++) {
             VehicleItem v = list[i];
             labels[i] = (i + 1) + ". " + v.brand + " " + v.model + " - " + formatRupiah(v.price) +
-                    " (Tangki " + (int) v.tankCapacity + " L)";
+                    " (Tangki " + (int) v.tankCapacity + " L, Kap. " + v.passengerCapacity + " org)";
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -1190,7 +1271,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         String[] labels = new String[backpackItems.size()];
         for (int i = 0; i < backpackItems.size(); i++) {
-            labels[i] = (i + 1) + ". " + backpackItems.get(i).name;
+            BackpackItem item = backpackItems.get(i);
+            labels[i] = (i + 1) + ". " + item.name;
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -1628,7 +1710,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // ORDER & PERJALANAN (MOTOR & MOBIL)
+    // ORDER & PERJALANAN (MOTOR & MOBIL JAWA TIMUR)
     // ==========================================
     private void findPassenger() {
         if (isRiding || isSick) return;
@@ -1647,26 +1729,42 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         passengerJob = jobs[random.nextInt(jobs.length)];
 
         originIdx = currentDriverLocationIdx;
-        do {
-            destIdx = random.nextInt(locations.length);
-        } while (destIdx == originIdx);
+        boolean carMode = usingCar && hasCar;
+
+        List<Integer> candidates = new ArrayList<>();
+        for (int i = 0; i < locations.length; i++) {
+            if (i == originIdx) continue;
+            if (!carMode && locations[i].carOnlyEastJava) continue;
+            candidates.add(i);
+        }
+        destIdx = candidates.get(random.nextInt(candidates.size()));
 
         origin = locations[originIdx].name;
         destination = locations[destIdx].name;
-        distanceKm = Math.max(3, Math.abs(locations[originIdx].posKm - locations[destIdx].posKm) + random.nextInt(5));
+        distanceKm = Math.max(3, Math.abs(locations[originIdx].posKm - locations[destIdx].posKm) + random.nextInt(6));
 
-        int ratePerKm = (usingCar && hasCar) ? 6500 : 2500;
-        int zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * ((usingCar && hasCar) ? 15000 : 5000);
-        currentFare = distanceKm * ratePerKm + zoneBonus;
+        if (carMode) {
+            int maxCap = getActiveCarPassengerCapacity();
+            passengerCount = 2 + random.nextInt(Math.max(1, maxCap - 1));
+            int ratePerKm = 5500;
+            int zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 25000;
+            currentFare = (int) ((distanceKm * ratePerKm + zoneBonus) * (1.0 + (passengerCount - 1) * 0.35));
+        } else {
+            passengerCount = 1;
+            int ratePerKm = 2500;
+            int zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 5000;
+            currentFare = distanceKm * ratePerKm + zoneBonus;
+        }
 
         hasOrder = true;
         btnStartRide.setEnabled(true);
 
         tvOrderInfo.setText("Kendaraan: " + getActiveVehicleLabel() +
-                "\nPenumpang: " + passengerTitle + " " + passengerName + " (" + passengerJob + ")" +
+                "\nPenumpang: " + passengerCount + " orang (Ketua: " + passengerTitle + " " + passengerName + ", " + passengerJob + ")" +
                 "\nDari: " + origin + "\nKe: " + destination +
                 "\nJarak: " + distanceKm + " km | Tarif: " + formatRupiah(currentFare));
-        speakAndLog("Order masuk untuk " + getActiveVehicleLabel() + ". Tarif " + formatRupiah(currentFare) + ".");
+        speakAndLog("Order masuk untuk " + passengerCount + " penumpang dengan " + getActiveVehicleLabel() +
+                " ke " + destination + ". Tarif " + formatRupiah(currentFare) + ".");
     }
 
     private void startRide() {
@@ -1683,8 +1781,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 int step = Math.max(1, distanceKm / 5);
                 progressKm = Math.min(distanceKm, progressKm + step);
                 fuelLiters = Math.max(0.0, fuelLiters - (step / kmPerLiter));
-                tvOrderInfo.setText("Mengantar dengan " + getActiveVehicleLabel() + " -> " + destination +
-                        "\nProgres: " + progressKm + "/" + distanceKm + " km");
+                tvOrderInfo.setText("Mengantar " + passengerCount + " penumpang dengan " + getActiveVehicleLabel() +
+                        " -> " + destination + "\nProgres: " + progressKm + "/" + distanceKm + " km");
                 updateStatusUI();
                 if (progressKm < distanceKm) handler.postDelayed(this, 1500);
                 else finishRide();
@@ -1697,7 +1795,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         isRiding = false;
         currentDriverLocationIdx = destIdx;
         saldo += currentFare;
-        stamina = Math.max(0, stamina - 8);
+        stamina = Math.max(0, stamina - (usingCar && hasCar ? 12 : 8));
         lapar = Math.min(100, lapar + 6);
         haus = Math.min(100, haus + 8);
         updateStatusUI();
