@@ -1,4 +1,4 @@
-package com.ojeksurabaya019;
+package com.ojeksurabaya020;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -658,6 +658,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         applyBgmVolume();
     }
 
+    private boolean spendMoney(long amount) {
+        if (amount < 0L || saldo < amount) return false;
+        saldo -= amount;
+        if (amount > 0L) {
+            playMoneySound();
+        }
+        return true;
+    }
+
     // ==========================================
     // BACKSOUND & EFEK SUARA (MP3)
     // ==========================================
@@ -1071,11 +1080,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void buyVehicle(VehicleItem v) {
-        if (saldo < v.price) {
+        if (!spendMoney(v.price)) {
             speakAndLog("Saldo tidak cukup untuk membeli " + v.brand + " " + v.model + ". Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
             return;
         }
-        saldo -= v.price;
         maxFuel = v.tankCapacity;
         fuelLiters = Math.min(maxFuel, Math.max(fuelLiters, 5.0));
 
@@ -1213,12 +1221,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setCancelable(false);
         builder.setItems(labels, (d, which) -> {
             StoreItem item = items[which];
-            if (saldo < item.price) {
+            if (!spendMoney(item.price)) {
                 speakAndLog("Saldo tidak cukup. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                 if (isActivityAlive()) openStoreItems(cat);
                 return;
             }
-            saldo -= item.price;
             if (cat == 0) kitchenEquipStock++;
             else if (cat == 1) {
                 electronicsStock++;
@@ -1296,12 +1303,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setCancelable(false);
         builder.setItems(labels, (d, which) -> {
             GroceryItem item = items[which];
-            if (saldo < item.price) {
+            if (!spendMoney(item.price)) {
                 speakAndLog("Saldo tidak cukup. Saldo terakhir " + formatSpokenRupiah(saldo) + ".");
                 if (isActivityAlive()) openGroceryItems(cat);
                 return;
             }
-            saldo -= item.price;
             if (cat == 0) stapleStock++;
             else if (cat == 1) spiceStock++;
             else if (cat == 2) vegetableStock++;
@@ -1360,8 +1366,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setTitle(hospitalName);
         builder.setCancelable(false);
         builder.setItems(opts, (dialog, which) -> {
-            if (isSick && saldo >= currentIllnessFee) {
-                saldo -= currentIllnessFee;
+            if (isSick && spendMoney(currentIllnessFee)) {
                 isSick = false;
                 stamina = Math.max(stamina, 65);
                 saveSettings();
@@ -1475,8 +1480,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                                 updateStatusUI();
                                 speakAndLog("Memasak sendiri " + m.name + ".");
                             }
-                        } else if (saldo >= m.instantCost) {
-                            saldo -= m.instantCost;
+                        } else if (spendMoney(m.instantCost)) {
                             lapar = Math.max(0, lapar - m.hungerRelief);
                             haus = Math.max(0, haus - m.thirstRelief);
                             stamina = Math.min(100, stamina + m.staminaGain);
@@ -1711,8 +1715,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 int price = (which == 1) ? pertamaxPrice : pertalitePrice;
                 int liters = (usingCar && hasCar) ? 10 : 2;
                 long cost = (long) liters * price;
-                if (saldo >= cost && fuelLiters < maxFuel) {
-                    saldo -= cost;
+                if (fuelLiters < maxFuel && spendMoney(cost)) {
                     fuelLiters = Math.min(maxFuel, fuelLiters + liters);
                     saveSettings();
                     updateStatusUI();
