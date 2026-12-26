@@ -1,4 +1,4 @@
-package com.ojeksurabaya010;
+package com.ojeksurabaya011;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -69,6 +69,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private AlertDialog activeSpbuDialog;
     private AlertDialog activeHomeDialog;
     private AlertDialog activeBedroomDialog;
+    private AlertDialog activeKitchenDialog;
     private AlertDialog activeHospitalDialog;
     private AlertDialog activeSupermarketDialog;
     private AlertDialog activeGeneralStoreDialog;
@@ -104,11 +105,41 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private boolean hasBedding = false;
     private boolean hasMattress = false;
 
+    // Menu Dapur Indonesia
+    private static class KitchenMenuItem {
+        final String name;
+        final boolean isDrink;
+        final int instantCost;
+        final int hungerRelief;
+        final int thirstRelief;
+        final int staminaGain;
+
+        KitchenMenuItem(String name, boolean isDrink, int instantCost, int hungerRelief, int thirstRelief, int staminaGain) {
+            this.name = name;
+            this.isDrink = isDrink;
+            this.instantCost = instantCost;
+            this.hungerRelief = hungerRelief;
+            this.thirstRelief = thirstRelief;
+            this.staminaGain = staminaGain;
+        }
+    }
+
+    private final KitchenMenuItem[] kitchenMenus = {
+            new KitchenMenuItem("Nasi Goreng Kampung", false, 12000, 55, 5, 15),
+            new KitchenMenuItem("Soto Ayam Lamongan", false, 14000, 60, 15, 18),
+            new KitchenMenuItem("Rawon Surabaya", false, 16000, 65, 10, 20),
+            new KitchenMenuItem("Pecel Lele & Lalapan", false, 13000, 55, 5, 15),
+            new KitchenMenuItem("Mie Ayam Bakso", false, 12000, 50, 10, 12),
+            new KitchenMenuItem("Es Teh Manis", true, 5000, 0, 45, 5),
+            new KitchenMenuItem("Es Jeruk Segar", true, 6000, 0, 50, 8),
+            new KitchenMenuItem("Wedang Jahe Hangat", true, 8000, 5, 40, 15)
+    };
+
     // Tas Ransel (kapasitas 20 barang)
     private static class BackpackItem {
         final String name;
         final String kind; // "FOOD", "DRINK", "ELECTRONIC", "KITCHEN", "FURNITURE"
-        final int tag;     // 0 = umum, 1 = kipas, 2 = kulkas, 3 = mesin cuci, 4 = tv, 5 = kasur/bantal
+        final int tag;
 
         BackpackItem(String name, String kind, int tag) {
             this.name = name;
@@ -122,7 +153,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static class GroceryItem {
         final String name;
         final int price;
-        final int category; // 0 = Pokok, 1 = Bumbu, 2 = Sayur, 3 = Cemilan, 4 = Minuman
+        final int category;
         final int tag;
 
         GroceryItem(String name, int price, int category, int tag) {
@@ -136,8 +167,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static class StoreItem {
         final String name;
         final int price;
-        final int category; // 0 = Peralatan Dapur, 1 = Barang Elektronik, 2 = Perabotan Rumah
-        final int tag;      // 1 = kipas, 2 = kulkas, 3 = mesin cuci, 4 = tv, 5 = bantal/guling/kasur
+        final int category;
+        final int tag;
         final boolean fitsInBackpack;
 
         StoreItem(String name, int price, int category, int tag, boolean fitsInBackpack) {
@@ -636,7 +667,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private boolean isForbiddenInBackpack(int tag) {
-        return tag == 2 || tag == 3 || tag == 4; // Kulkas, Mesin Cuci, Televisi
+        return tag == 2 || tag == 3 || tag == 4;
     }
 
     private boolean addToBackpack(String name, String kind, int tag) {
@@ -1126,7 +1157,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // RUMAH & KAMAR TIDUR
+    // RUMAH, KAMAR TIDUR & DAPUR
     // ==========================================
     private void openHomeDialog() {
         if (!isActivityAlive()) return;
@@ -1139,8 +1170,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         String[] rooms = {
                 "Kamar Tidur",
-                "Dapur (Pokok:" + stapleStock + " Alat:" + kitchenEquipStock +
-                        " Garam:" + saltStock + " Cabai:" + chiliStock + " Sayur:" + veggiePackStock + ")",
+                "Dapur",
                 "Ruang Makan/Kulkas (Isi Kulkas:" + fridgeFoodStock + " Cemilan:" + snackStock + " Minuman:" + drinkStock + ")",
                 "Kamar Mandi (Haus -15, Stamina +20" + (hasFan ? " + Kipas" : "") +
                         (hasWasher ? " + Mesin Cuci" : "") + " - Gratis)",
@@ -1161,7 +1191,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         activeHomeDialog.show();
         activeHomeDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
             useHomeRoom(position);
-            if (position != 0) {
+            if (position != 0 && position != 1) {
                 openHomeDialog();
             }
         });
@@ -1214,6 +1244,113 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         activeBedroomDialog.show();
     }
 
+    private void openKitchenDialog() {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeKitchenDialog);
+
+        String fridgeStatus = hasFridge ? "Ada (Isi: " + fridgeFoodStock + ")" : "Belum ada";
+        String summary = "Alat dimiliki: " + kitchenEquipStock +
+                " | Kulkas: " + fridgeStatus +
+                "\nBumbu: " + spiceStock + " (Garam:" + saltStock + " Cabai:" + chiliStock + ")" +
+                " | Sayur-Mayur: " + (vegetableStock + veggiePackStock);
+
+        String[] labels = new String[kitchenMenus.length];
+        for (int i = 0; i < kitchenMenus.length; i++) {
+            KitchenMenuItem m = kitchenMenus[i];
+            labels[i] = m.name + (m.isDrink ? " [Minuman]" : " [Makanan]") +
+                    " - Instan " + formatRupiah(m.instantCost);
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Dapur " + driverName);
+        builder.setMessage(summary);
+        builder.setCancelable(false);
+        builder.setItems(labels, null);
+        builder.setNegativeButton("Kembali ke Rumah", (dialog, which) -> {
+            dismissDialogSafely(activeKitchenDialog);
+            openHomeDialog();
+        });
+
+        activeKitchenDialog = builder.create();
+        activeKitchenDialog.show();
+        activeKitchenDialog.getListView().setOnItemClickListener((parent, view, position, id) ->
+                openKitchenMenuOptions(kitchenMenus[position]));
+    }
+
+    private void openKitchenMenuOptions(KitchenMenuItem item) {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeKitchenDialog);
+
+        String[] options = {
+                "Masak sendiri" + (kitchenEquipStock > 0 ? "" : " (Butuh alat masak di Toko Serbaguna)"),
+                "Masakan instan langsung makan (" + formatRupiah(item.instantCost) + ")"
+        };
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(item.name);
+        builder.setCancelable(false);
+        builder.setItems(options, (dialog, which) -> {
+            if (which == 0) {
+                cookMenuItem(item);
+            } else {
+                eatInstantMenuItem(item);
+            }
+            openKitchenDialog();
+        });
+        builder.setNegativeButton("Kembali ke Menu Dapur", (dialog, which) -> openKitchenDialog());
+
+        activeKitchenDialog = builder.create();
+        activeKitchenDialog.show();
+    }
+
+    private void cookMenuItem(KitchenMenuItem item) {
+        if (kitchenEquipStock <= 0) {
+            speakAndLog("Anda belum punya peralatan memasak untuk memasak " + item.name +
+                    ". Silakan beli di Toko Serbaguna, atau pilih masakan instan.");
+            return;
+        }
+
+        if (!item.isDrink) {
+            if (stapleStock > 0) stapleStock--;
+            if (spiceStock > 0) spiceStock--;
+            if (saltStock > 0) saltStock--;
+            if (chiliStock > 0) chiliStock--;
+            if (veggiePackStock > 0) {
+                veggiePackStock--;
+            } else if (vegetableStock > 0) {
+                vegetableStock--;
+            }
+        } else {
+            if (sugarStock > 0) sugarStock--;
+        }
+
+        lapar = Math.max(0, lapar - item.hungerRelief);
+        haus = Math.max(0, haus - item.thirstRelief);
+        stamina = Math.min(100, stamina + item.staminaGain + 10);
+
+        saveSettings();
+        updateStatusUI();
+        speakAndLog("Anda memasak sendiri " + item.name + " di dapur. Lapar " + lapar +
+                " persen, haus " + haus + " persen, stamina " + stamina + " persen.");
+    }
+
+    private void eatInstantMenuItem(KitchenMenuItem item) {
+        if (saldo < item.instantCost) {
+            speakAndLog("Saldo tidak cukup untuk masakan instan " + item.name +
+                    " seharga " + formatRupiah(item.instantCost) + ".");
+            return;
+        }
+
+        saldo -= item.instantCost;
+        lapar = Math.max(0, lapar - item.hungerRelief);
+        haus = Math.max(0, haus - item.thirstRelief);
+        stamina = Math.min(100, stamina + item.staminaGain);
+
+        updateStatusUI();
+        speakAndLog("Anda menyantap masakan instan " + item.name + " seharga " +
+                formatRupiah(item.instantCost) + ". Saldo tersisa " + formatRupiah(saldo) + ".");
+    }
+
     private void useHomeRoom(int roomIndex) {
         switch (roomIndex) {
             case 0:
@@ -1222,29 +1359,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 break;
 
             case 1:
-                if (stapleStock > 0 && spiceStock > 0 && vegetableStock > 0) {
-                    stapleStock--;
-                    spiceStock--;
-                    vegetableStock--;
-                    if (saltStock > 0) saltStock--;
-                    if (chiliStock > 0) chiliStock--;
-                    if (veggiePackStock > 0) veggiePackStock--;
-                    int equipBonus = (kitchenEquipStock > 0) ? 10 : 0;
-                    lapar = Math.max(0, lapar - 85 - equipBonus);
-                    stamina = Math.min(100, stamina + 25);
-                    updateStatusUI();
-                    speakAndLog("Di Dapur, Anda memasak hidangan lengkap. Stamina " + stamina + " persen.");
-                } else {
-                    if (saldo < 12000) {
-                        speakAndLog("Stok dapur belum lengkap dan saldo tidak cukup untuk masak darurat.");
-                        return;
-                    }
-                    saldo -= 12000;
-                    lapar = Math.max(0, lapar - 65);
-                    stamina = Math.min(100, stamina + 15);
-                    updateStatusUI();
-                    speakAndLog("Di Dapur, masak darurat Rp12.000. Saldo tersisa " + formatRupiah(saldo) + ".");
-                }
+                dismissDialogSafely(activeHomeDialog);
+                openKitchenDialog();
                 break;
 
             case 2:
@@ -1737,6 +1853,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeSpbuDialog);
         dismissDialogSafely(activeHomeDialog);
         dismissDialogSafely(activeBedroomDialog);
+        dismissDialogSafely(activeKitchenDialog);
         dismissDialogSafely(activeHospitalDialog);
         dismissDialogSafely(activeSupermarketDialog);
         dismissDialogSafely(activeGeneralStoreDialog);
