@@ -1,3 +1,3 @@
-# O.S_Ojek Surabaya7
+# O.S_Ojek Surabaya
 
 Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.

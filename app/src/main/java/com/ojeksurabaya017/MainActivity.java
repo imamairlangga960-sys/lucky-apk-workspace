@@ -1,4 +1,4 @@
-package com.ojeksurabaya016;
+package com.ojeksurabaya017;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -62,8 +62,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static final String KEY_HAS_NEW_MOTOR = "has_new_motor";
     private static final String KEY_BACKPACK = "backpack_items";
     private static final String KEY_FRIDGE_ITEMS = "fridge_items";
-    private static final String KEY_GARAGE_MOTORS = "garage_motors";
-    private static final String KEY_GARAGE_CARS = "garage_cars";
 
     private static final String KEY_SALDO = "saldo_long";
     private static final String KEY_STAMINA = "stamina";
@@ -79,12 +77,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private static final int BACKPACK_CAPACITY = 20;
     private static final int FRIDGE_CAPACITY = 50;
-    private static final int GARAGE_MOTOR_CAPACITY = 2;
-    private static final int GARAGE_CAR_CAPACITY = 1;
-
-    private static final long SELL_PRICE_OLD_MOTOR = 10_000_000L;
-    private static final long SELL_PRICE_NEW_MOTOR = 16_500_000L;
-    private static final long SELL_PRICE_CAR = 100_000_000L;
 
     // Text to Speech
     private TextToSpeech tts;
@@ -100,11 +92,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // UI Elements
     private TextView tvClock, tvDriverStatus, tvBikeInfo;
     private TextView tvOrderInfo, tvLog;
-    private Button btnTopGarage, btnFindOrder, btnStartRide, btnSwitchVehicle, btnSpbu, btnHome, btnHospital, btnSupermarket, btnGeneralStore, btnShowroom, btnBackpack, btnRest, btnSettings;
+    private Button btnFindOrder, btnStartRide, btnSwitchVehicle, btnSpbu, btnHome, btnHospital, btnSupermarket, btnGeneralStore, btnShowroom, btnBackpack, btnRest, btnSettings;
 
     // Dialog aktif
     private AlertDialog activeSpbuDialog;
-    private AlertDialog activeGarageDialog;
     private AlertDialog activeHomeDialog;
     private AlertDialog activeBedroomDialog;
     private AlertDialog activeKitchenDialog;
@@ -163,15 +154,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private boolean hasCar = false;
     private String carName = "";
     private boolean usingCar = false;
-    private boolean activeVehicleParkedInGarage = false;
     private double fuelLiters = 4.0;
     private double maxFuel = 5.0;
     private final int pertalitePrice = 10000;
     private final int pertamaxPrice = 13000;
-
-    // Isi Garasi (maks 2 motor, 1 mobil)
-    private final List<String> garageMotors = new ArrayList<>();
-    private final List<String> garageCars = new ArrayList<>();
 
     private static class VehicleItem {
         final String brand;
@@ -530,32 +516,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         hasCar = prefs.getBoolean(KEY_HAS_CAR, false);
         carName = prefs.getString(KEY_CAR_NAME, "");
         usingCar = false;
-        activeVehicleParkedInGarage = false;
 
         loadItemList(prefs.getString(KEY_BACKPACK, ""), backpackItems, BACKPACK_CAPACITY);
         loadItemList(prefs.getString(KEY_FRIDGE_ITEMS, ""), fridgeItems, FRIDGE_CAPACITY);
-        loadStringList(prefs.getString(KEY_GARAGE_MOTORS, ""), garageMotors, GARAGE_MOTOR_CAPACITY);
-        loadStringList(prefs.getString(KEY_GARAGE_CARS, ""), garageCars, GARAGE_CAR_CAPACITY);
-    }
-
-    private void loadStringList(String raw, List<String> target, int maxCapacity) {
-        target.clear();
-        if (raw == null || raw.isEmpty()) return;
-        String[] parts = raw.split(";;");
-        for (String p : parts) {
-            if (!p.isEmpty() && target.size() < maxCapacity) {
-                target.add(p);
-            }
-        }
-    }
-
-    private String serializeStringList(List<String> list) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < list.size(); i++) {
-            if (i > 0) sb.append(";;");
-            sb.append(list.get(i).replace(";;", "/"));
-        }
-        return sb.toString();
     }
 
     private void loadItemList(String raw, List<BackpackItem> target, int maxCapacity) {
@@ -626,8 +589,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .putString(KEY_CAR_NAME, carName)
                 .putString(KEY_BACKPACK, serializeItemList(backpackItems))
                 .putString(KEY_FRIDGE_ITEMS, serializeItemList(fridgeItems))
-                .putString(KEY_GARAGE_MOTORS, serializeStringList(garageMotors))
-                .putString(KEY_GARAGE_CARS, serializeStringList(garageCars))
                 .apply();
     }
 
@@ -669,7 +630,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         tvDriverStatus.setTextColor(Color.WHITE);
         tvDriverStatus.setTextSize(10);
         tvDriverStatus.setGravity(Gravity.CENTER);
-        tvDriverStatus.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f));
+        tvDriverStatus.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.8f));
         topBar.addView(tvDriverStatus);
 
         tvBikeInfo = new TextView(this);
@@ -677,20 +638,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         tvBikeInfo.setTextSize(10);
         tvBikeInfo.setTypeface(null, Typeface.BOLD);
         tvBikeInfo.setGravity(Gravity.END);
-        tvBikeInfo.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        tvBikeInfo.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
         topBar.addView(tvBikeInfo);
-
-        btnTopGarage = new Button(this);
-        btnTopGarage.setText("Garasi\nM:0/2 Mb:0/1");
-        btnTopGarage.setTextColor(Color.WHITE);
-        btnTopGarage.setBackgroundColor(Color.parseColor("#00695C"));
-        btnTopGarage.setAllCaps(false);
-        btnTopGarage.setTextSize(9);
-        LinearLayout.LayoutParams garageParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f);
-        garageParams.setMargins(6, 0, 0, 0);
-        btnTopGarage.setLayoutParams(garageParams);
-        btnTopGarage.setOnClickListener(v -> openGarageDialog());
-        topBar.addView(btnTopGarage);
 
         rootLayout.addView(topBar);
 
@@ -729,7 +678,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         row1.addView(btnSpbu);
 
         btnHome = createSmallButton("Rumah", "#00796B");
-        btnHome.setOnClickListener(v -> tryEnterHome());
+        btnHome.setOnClickListener(v -> openHomeDialog());
         row1.addView(btnHome);
 
         btnHospital = createSmallButton(hospitalName, "#C62828");
@@ -791,10 +740,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (btnSwitchVehicle != null) {
             btnSwitchVehicle.setText("Mode: " + (usingCar && hasCar ? "Mobil (" + carName + ")" : "Motor (" + bikeType + ")"));
         }
-        if (btnTopGarage != null) {
-            btnTopGarage.setText("Garasi\nM:" + garageMotors.size() + "/" + GARAGE_MOTOR_CAPACITY +
-                    " Mb:" + garageCars.size() + "/" + GARAGE_CAR_CAPACITY);
-        }
     }
 
     private void toggleVehicleMode() {
@@ -808,11 +753,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 return;
             }
             usingCar = true;
-            activeVehicleParkedInGarage = garageCars.contains(carName);
             speakAndLog("Sekarang Anda memakai mobil " + carName + ". Rute diperluas ke Jawa Timur dan bisa bawa rombongan.");
         } else {
             usingCar = false;
-            activeVehicleParkedInGarage = garageMotors.contains(bikeType);
             speakAndLog("Sekarang Anda memakai motor " + bikeType + ".");
         }
         refreshLocationButtonLabels();
@@ -856,7 +799,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void dismissAllDialogs() {
         dismissDialogSafely(activeSpbuDialog);
-        dismissDialogSafely(activeGarageDialog);
         dismissDialogSafely(activeHomeDialog);
         dismissDialogSafely(activeBedroomDialog);
         dismissDialogSafely(activeKitchenDialog);
@@ -870,7 +812,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void setActionButtonsEnabled(boolean enabled) {
-        btnTopGarage.setEnabled(enabled);
         btnFindOrder.setEnabled(enabled);
         btnStartRide.setEnabled(enabled && hasOrder);
         btnSwitchVehicle.setEnabled(enabled);
@@ -898,448 +839,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (mulas >= 70) {
             speakAndLog("Perut Anda mulas karena kebanyakan makan! Segera buang air besar di WC Rumah atau Kamar Mandi WC di " + spbuName + ".");
         }
-    }
-
-    // ==========================================
-    // GARASI (MAKS 2 MOTOR, 1 MOBIL)
-    // ==========================================
-    private void openGarageDialog() {
-        if (!isActivityAlive() || isRiding) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        String[] options = {
-                "Keluarkan motor",
-                "Ambil kendaraan (termasuk kendaraan bawaan tukang ojek)",
-                "Ambil motor atau mobil dari garasi",
-                "Pakai motor",
-                "Naik mobil",
-                "Jual kendaraan"
-        };
-
-        StringBuilder isi = new StringBuilder();
-        isi.append("Motor di garasi (").append(garageMotors.size()).append("/").append(GARAGE_MOTOR_CAPACITY).append("): ");
-        isi.append(garageMotors.isEmpty() ? "-" : String.join(", ", garageMotors));
-        isi.append("\nMobil di garasi (").append(garageCars.size()).append("/").append(GARAGE_CAR_CAPACITY).append("): ");
-        isi.append(garageCars.isEmpty() ? "-" : String.join(", ", garageCars));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Garasi Rumah");
-        builder.setMessage(isi.toString());
-        builder.setCancelable(false);
-        builder.setItems(options, (dialog, which) -> {
-            if (which == 0) {
-                openTakeMotorOutDialog();
-            } else if (which == 1) {
-                openTakeAnyVehicleDialog();
-            } else if (which == 2) {
-                openTakeVehicleFromGarageDialog();
-            } else if (which == 3) {
-                openGarageMotorChoiceDialog();
-            } else if (which == 4) {
-                useGarageCar();
-            } else {
-                openSellVehicleDialog();
-            }
-        });
-        builder.setNeutralButton("Taruh Kendaraan ke Garasi", (dialog, which) -> {
-            parkCurrentVehicleInGarage();
-            openGarageDialog();
-        });
-        builder.setNegativeButton("Tutup", (dialog, which) -> dismissDialogSafely(activeGarageDialog));
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void openTakeMotorOutDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        final List<String> labels = new ArrayList<>();
-        final List<String> names = new ArrayList<>();
-
-        for (String gm : garageMotors) {
-            if (gm != null && !gm.isEmpty() && !names.contains(gm)) {
-                labels.add("Garasi: " + gm);
-                names.add(gm);
-            }
-        }
-
-        if (hasNewMotor && newMotorName != null && !newMotorName.isEmpty() && !names.contains(newMotorName)) {
-            labels.add("Motor Baru: " + newMotorName);
-            names.add(newMotorName);
-        }
-
-        String bawaanMotor = (oldMotorName != null && !oldMotorName.isEmpty()) ? oldMotorName : bikeType;
-        if (bawaanMotor != null && !bawaanMotor.isEmpty() && !names.contains(bawaanMotor)) {
-            labels.add("Motor Bawaan: " + bawaanMotor);
-            names.add(bawaanMotor);
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Keluarkan Motor");
-        builder.setCancelable(false);
-        builder.setItems(labels.toArray(new String[0]), (dialog, which) -> {
-            String chosen = names.get(which);
-            bikeType = chosen;
-            if (chosen.equalsIgnoreCase(bawaanMotor)) {
-                hasOldMotor = true;
-                oldMotorName = chosen;
-            }
-            usingCar = false;
-            activeVehicleParkedInGarage = false;
-            garageMotors.remove(chosen);
-
-            saveSettings();
-            refreshLocationButtonLabels();
-            updateStatusUI();
-            speakAndLog("Motor " + chosen + " dikeluarkan dari garasi dan siap dipakai.");
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void openTakeAnyVehicleDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        final List<String> labels = new ArrayList<>();
-        final List<String> kinds = new ArrayList<>();
-        final List<String> names = new ArrayList<>();
-
-        String bawaanMotor = (oldMotorName != null && !oldMotorName.isEmpty()) ? oldMotorName : bikeType;
-        labels.add("Motor Bawaan Tukang Ojek: " + bawaanMotor);
-        kinds.add("DEFAULT_MOTOR");
-        names.add(bawaanMotor);
-
-        if (hasNewMotor && newMotorName != null && !newMotorName.isEmpty()
-                && !newMotorName.equalsIgnoreCase(bawaanMotor)) {
-            labels.add("Motor Baru: " + newMotorName);
-            kinds.add("NEW_MOTOR");
-            names.add(newMotorName);
-        }
-
-        for (String gm : garageMotors) {
-            if (!gm.equalsIgnoreCase(bawaanMotor) && !gm.equalsIgnoreCase(newMotorName)) {
-                labels.add("Garasi Motor: " + gm);
-                kinds.add("GARAGE_MOTOR");
-                names.add(gm);
-            }
-        }
-
-        if (hasCar && carName != null && !carName.isEmpty()) {
-            labels.add("Mobil: " + carName);
-            kinds.add("CAR");
-            names.add(carName);
-        } else {
-            for (String gc : garageCars) {
-                labels.add("Garasi Mobil: " + gc);
-                kinds.add("GARAGE_CAR");
-                names.add(gc);
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Ambil Kendaraan (Termasuk Bawaan)");
-        builder.setCancelable(false);
-        builder.setItems(labels.toArray(new String[0]), (dialog, which) -> {
-            String kind = kinds.get(which);
-            String chosen = names.get(which);
-
-            if ("CAR".equals(kind) || "GARAGE_CAR".equals(kind)) {
-                carName = chosen;
-                hasCar = true;
-                usingCar = true;
-                garageCars.remove(chosen);
-            } else {
-                bikeType = chosen;
-                if ("DEFAULT_MOTOR".equals(kind)) {
-                    hasOldMotor = true;
-                    oldMotorName = chosen;
-                }
-                usingCar = false;
-                garageMotors.remove(chosen);
-            }
-
-            activeVehicleParkedInGarage = false;
-            saveSettings();
-            refreshLocationButtonLabels();
-            updateStatusUI();
-            speakAndLog("Kendaraan " + chosen + " diambil dan siap dipakai.");
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void openTakeVehicleFromGarageDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        String[] opts = {
-                "Ambil motor dari garasi (" + garageMotors.size() + "/" + GARAGE_MOTOR_CAPACITY + ")",
-                "Ambil mobil dari garasi (" + garageCars.size() + "/" + GARAGE_CAR_CAPACITY + ")"
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Ambil Kendaraan dari Garasi");
-        builder.setCancelable(false);
-        builder.setItems(opts, (dialog, which) -> {
-            if (which == 0) {
-                if (garageMotors.isEmpty()) {
-                    speakAndLog("Tidak ada motor di dalam garasi.");
-                    openTakeVehicleFromGarageDialog();
-                    return;
-                }
-                String[] motorList = garageMotors.toArray(new String[0]);
-                new AlertDialog.Builder(this)
-                        .setTitle("Pilih Motor")
-                        .setItems(motorList, (d, idx) -> {
-                            String chosen = garageMotors.remove(idx);
-                            bikeType = chosen;
-                            usingCar = false;
-                            activeVehicleParkedInGarage = false;
-                            saveSettings();
-                            updateStatusUI();
-                            speakAndLog("Motor " + chosen + " diambil dari garasi.");
-                        })
-                        .setNegativeButton("Kembali", (d, w) -> openTakeVehicleFromGarageDialog())
-                        .show();
-            } else {
-                if (garageCars.isEmpty()) {
-                    speakAndLog("Tidak ada mobil di dalam garasi.");
-                    openTakeVehicleFromGarageDialog();
-                    return;
-                }
-                String chosen = garageCars.remove(0);
-                carName = chosen;
-                hasCar = true;
-                usingCar = true;
-                activeVehicleParkedInGarage = false;
-                saveSettings();
-                updateStatusUI();
-                speakAndLog("Mobil " + chosen + " diambil dari garasi.");
-            }
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void openGarageMotorChoiceDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        String oldLabel = hasOldMotor
-                ? "Motor lama: " + oldMotorName
-                : "Motor lama: Tidak ada (" + oldMotorName + " sudah terjual)";
-        String newLabel = hasNewMotor && !newMotorName.isEmpty()
-                ? "Motor baru: " + newMotorName
-                : "Motor baru: Belum punya (beli di " + showroomName + ")";
-
-        String[] motorOpts = {oldLabel, newLabel};
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Pilih Motor di Garasi");
-        builder.setCancelable(false);
-        builder.setItems(motorOpts, (dialog, which) -> {
-            if (which == 0) {
-                if (!hasOldMotor) {
-                    speakAndLog("Motor lama " + oldMotorName + " sudah tidak ada di garasi.");
-                    openGarageMotorChoiceDialog();
-                    return;
-                }
-                bikeType = oldMotorName;
-                usingCar = false;
-                activeVehicleParkedInGarage = false;
-                garageMotors.remove(oldMotorName);
-                saveSettings();
-                refreshLocationButtonLabels();
-                updateStatusUI();
-                speakAndLog("Anda memakai motor lama " + oldMotorName + ".");
-            } else {
-                if (!hasNewMotor || newMotorName.isEmpty()) {
-                    speakAndLog("Anda belum punya motor baru. Silakan beli di " + showroomName + ".");
-                    openGarageMotorChoiceDialog();
-                    return;
-                }
-                bikeType = newMotorName;
-                usingCar = false;
-                activeVehicleParkedInGarage = false;
-                garageMotors.remove(newMotorName);
-                saveSettings();
-                refreshLocationButtonLabels();
-                updateStatusUI();
-                speakAndLog("Anda memakai motor baru " + newMotorName + ".");
-            }
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void useGarageCar() {
-        if (!hasCar || carName.isEmpty()) {
-            speakAndLog("Anda belum punya mobil. Silakan beli mobil terlebih dahulu di " + showroomName + ".");
-            openGarageDialog();
-            return;
-        }
-        usingCar = true;
-        activeVehicleParkedInGarage = false;
-        garageCars.remove(carName);
-        saveSettings();
-        refreshLocationButtonLabels();
-        updateStatusUI();
-        speakAndLog("Anda naik mobil " + carName + " dari garasi.");
-        openGarageDialog();
-    }
-
-    private void openSellVehicleDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        String[] sellOptions = {
-                "Jual motor (Baru / Lama)",
-                "Jual mobil (" + (hasCar ? carName + " - " + formatRupiah(SELL_PRICE_CAR) : "Tidak punya mobil") + ")"
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Jual Kendaraan (Pasaran Indonesia)");
-        builder.setCancelable(false);
-        builder.setItems(sellOptions, (dialog, which) -> {
-            if (which == 0) {
-                openSellMotorVariantDialog();
-            } else {
-                sellCar();
-                openGarageDialog();
-            }
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void openSellMotorVariantDialog() {
-        if (!isActivityAlive()) return;
-        dismissDialogSafely(activeGarageDialog);
-
-        String[] variants = {
-                "Jual motor baru (" + (hasNewMotor ? newMotorName + " - " + formatRupiah(SELL_PRICE_NEW_MOTOR) : "Tidak ada") + ")",
-                "Jual motor lama (" + (hasOldMotor ? oldMotorName + " - " + formatRupiah(SELL_PRICE_OLD_MOTOR) : "Tidak ada") + ")"
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Pilih Motor yang Dijual");
-        builder.setCancelable(false);
-        builder.setItems(variants, (dialog, which) -> {
-            if (which == 0) {
-                if (!hasNewMotor || newMotorName.isEmpty()) {
-                    speakAndLog("Anda tidak memiliki motor baru untuk dijual.");
-                } else {
-                    saldo += SELL_PRICE_NEW_MOTOR;
-                    garageMotors.remove(newMotorName);
-                    speakAndLog("Motor baru " + newMotorName + " terjual seharga " + formatRupiah(SELL_PRICE_NEW_MOTOR) + ".");
-                    hasNewMotor = false;
-                    newMotorName = "";
-                    if (hasOldMotor) {
-                        bikeType = oldMotorName;
-                        usingCar = false;
-                    }
-                    saveSettings();
-                    updateStatusUI();
-                }
-            } else {
-                if (!hasOldMotor) {
-                    speakAndLog("Anda tidak memiliki motor lama untuk dijual.");
-                } else {
-                    saldo += SELL_PRICE_OLD_MOTOR;
-                    garageMotors.remove(oldMotorName);
-                    speakAndLog("Motor lama " + oldMotorName + " terjual seharga " + formatRupiah(SELL_PRICE_OLD_MOTOR) + ".");
-                    hasOldMotor = false;
-                    if (hasNewMotor && !newMotorName.isEmpty()) {
-                        bikeType = newMotorName;
-                        usingCar = false;
-                    }
-                    saveSettings();
-                    updateStatusUI();
-                }
-            }
-            openSellVehicleDialog();
-        });
-        builder.setNegativeButton("Kembali", (dialog, which) -> openSellVehicleDialog());
-
-        activeGarageDialog = builder.create();
-        activeGarageDialog.show();
-    }
-
-    private void sellCar() {
-        if (!hasCar || carName.isEmpty()) {
-            speakAndLog("Anda tidak memiliki mobil untuk dijual.");
-            return;
-        }
-        saldo += SELL_PRICE_CAR;
-        garageCars.remove(carName);
-        speakAndLog("Mobil " + carName + " terjual seharga " + formatRupiah(SELL_PRICE_CAR) + ".");
-        hasCar = false;
-        carName = "";
-        usingCar = false;
-        bikeType = hasOldMotor ? oldMotorName : newMotorName;
-        saveSettings();
-        updateStatusUI();
-    }
-
-    private void parkCurrentVehicleInGarage() {
-        if (usingCar && hasCar) {
-            if (garageCars.contains(carName)) {
-                activeVehicleParkedInGarage = true;
-                speakAndLog("Mobil " + carName + " sudah berada di dalam garasi.");
-                return;
-            }
-            if (garageCars.size() >= GARAGE_CAR_CAPACITY) {
-                speakAndLog("Garasi mobil sudah penuh! Kapasitas maksimal hanya 1 mobil.");
-                return;
-            }
-            garageCars.add(carName);
-            activeVehicleParkedInGarage = true;
-            saveSettings();
-            refreshLocationButtonLabels();
-            speakAndLog("Mobil " + carName + " berhasil ditaruh di garasi. Sekarang Anda bisa pulang ke rumah.");
-        } else {
-            if (garageMotors.contains(bikeType)) {
-                activeVehicleParkedInGarage = true;
-                speakAndLog("Motor " + bikeType + " sudah berada di dalam garasi.");
-                return;
-            }
-            if (garageMotors.size() >= GARAGE_MOTOR_CAPACITY) {
-                speakAndLog("Garasi motor sudah penuh! Kapasitas maksimal hanya 2 motor.");
-                return;
-            }
-            garageMotors.add(bikeType);
-            activeVehicleParkedInGarage = true;
-            saveSettings();
-            refreshLocationButtonLabels();
-            speakAndLog("Motor " + bikeType + " berhasil ditaruh di garasi. Sekarang Anda bisa pulang ke rumah.");
-        }
-    }
-
-    private void tryEnterHome() {
-        if (isRiding) {
-            speakAndLog("Tidak bisa pulang ke rumah saat sedang mengantar penumpang.");
-            return;
-        }
-        if (!activeVehicleParkedInGarage) {
-            speakAndLog("Anda tidak bisa pulang ke rumah sebelum masuk garasi dan menaruh " +
-                    getActiveVehicleLabel() + " di sana.");
-            openGarageDialog();
-            return;
-        }
-        openHomeDialog();
     }
 
     // ==========================================
@@ -1398,7 +897,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         saldo -= v.price;
         maxFuel = v.tankCapacity;
         fuelLiters = Math.min(maxFuel, Math.max(fuelLiters, 5.0));
-        activeVehicleParkedInGarage = false;
 
         if (v.isCar) {
             hasCar = true;
@@ -1688,7 +1186,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (!isActivityAlive() || isRiding) return;
         dismissDialogSafely(activeHomeDialog);
 
-        String[] rooms = {"Kamar Tidur", "Dapur", "Kulkas", "Kamar Mandi dan WC", "Cek Garasi"};
+        String[] rooms = {"Kamar Tidur", "Dapur", "Kulkas", "Kamar Mandi dan WC"};
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Rumah " + driverName);
         builder.setCancelable(false);
@@ -1696,8 +1194,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (which == 0) openBedroomDialog();
             else if (which == 1) openKitchenDialog();
             else if (which == 2) openFridgeDialog();
-            else if (which == 3) openBathroomDialog(false);
-            else openGarageDialog();
+            else openBathroomDialog(false);
         });
         builder.setNegativeButton("Keluar Rumah", (dialog, which) -> dismissDialogSafely(activeHomeDialog));
 
@@ -1895,10 +1392,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // ==========================================
     private void findPassenger() {
         if (isRiding || isSick) return;
-        if (activeVehicleParkedInGarage) {
-            speakAndLog("Kendaraan masih di garasi. Keluarkan dulu dari Garasi sebelum mencari order.");
-            return;
-        }
         if (fuelLiters <= 0.1) {
             speakAndLog("BBM habis. Isi di " + spbuName + ".");
             return;
@@ -1954,6 +1447,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         hasOrder = false;
         progressKm = 0;
         setActionButtonsEnabled(false);
+
+        speakAndLog("Hati-hati di jalan, selamat sampai tujuan.");
 
         double kmPerLiter = (usingCar && hasCar) ? 14.0 : 45.0;
         rideRunnable = new Runnable() {
@@ -2139,7 +1634,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 "\nSt:" + stamina + "% Lp:" + lapar + "% Hs:" + haus + "% Mul:" + mulas + "%" +
                 "\nSaldo: " + formatRupiah(saldo));
         tvBikeInfo.setText(getActiveVehicleLabel() +
-                (activeVehicleParkedInGarage ? " [Garasi]" : "") +
                 "\nBBM: " + String.format(Locale.US, "%.1f", fuelLiters) + "L");
     }
 
