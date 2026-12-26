@@ -1,4 +1,4 @@
-package com.ojeksurabaya09;
+package com.ojeksurabaya010;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -44,6 +44,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static final String KEY_HAS_FRIDGE = "has_fridge";
     private static final String KEY_HAS_WASHER = "has_washer";
     private static final String KEY_HAS_BEDDING = "has_bedding";
+    private static final String KEY_HAS_MATTRESS = "has_mattress";
     private static final String KEY_BACKPACK = "backpack_items";
 
     private static final int BACKPACK_CAPACITY = 20;
@@ -67,6 +68,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // Dialog aktif agar tidak keluar otomatis
     private AlertDialog activeSpbuDialog;
     private AlertDialog activeHomeDialog;
+    private AlertDialog activeBedroomDialog;
     private AlertDialog activeHospitalDialog;
     private AlertDialog activeSupermarketDialog;
     private AlertDialog activeGeneralStoreDialog;
@@ -100,6 +102,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private boolean hasFridge = false;
     private boolean hasWasher = false;
     private boolean hasBedding = false;
+    private boolean hasMattress = false;
 
     // Tas Ransel (kapasitas 20 barang)
     private static class BackpackItem {
@@ -372,6 +375,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         hasFridge = prefs.getBoolean(KEY_HAS_FRIDGE, false);
         hasWasher = prefs.getBoolean(KEY_HAS_WASHER, false);
         hasBedding = prefs.getBoolean(KEY_HAS_BEDDING, false);
+        hasMattress = prefs.getBoolean(KEY_HAS_MATTRESS, false);
 
         backpackItems.clear();
         String rawBackpack = prefs.getString(KEY_BACKPACK, "");
@@ -412,6 +416,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .putBoolean(KEY_HAS_FRIDGE, hasFridge)
                 .putBoolean(KEY_HAS_WASHER, hasWasher)
                 .putBoolean(KEY_HAS_BEDDING, hasBedding)
+                .putBoolean(KEY_HAS_MATTRESS, hasMattress)
                 .putString(KEY_BACKPACK, sb.toString())
                 .apply();
     }
@@ -772,6 +777,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             furnitureStock++;
             if (item.tag == 5) {
                 hasBedding = true;
+                if (item.name.toLowerCase(Locale.ROOT).contains("kasur")) {
+                    hasMattress = true;
+                }
                 roomTarget = "Kamar Tidur rumah";
             } else {
                 roomTarget = "Ruang tamu / rumah";
@@ -876,7 +884,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (item.tag == 1) hasFan = true;
         if (item.tag == 2) hasFridge = true;
         if (item.tag == 3) hasWasher = true;
-        if (item.tag == 5) hasBedding = true;
+        if (item.tag == 5) {
+            hasBedding = true;
+            if (item.name.toLowerCase(Locale.ROOT).contains("kasur")) {
+                hasMattress = true;
+            }
+        }
 
         String kind = item.category == 0 ? "KITCHEN" : (item.category == 1 ? "ELECTRONIC" : "FURNITURE");
         boolean masukTas = false;
@@ -1113,7 +1126,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // RUMAH
+    // RUMAH & KAMAR TIDUR
     // ==========================================
     private void openHomeDialog() {
         if (!isActivityAlive()) return;
@@ -1125,7 +1138,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeHomeDialog);
 
         String[] rooms = {
-                "Kamar Tidur (Stamina +50" + (hasBedding ? " +10 Kasur/Bantal" : "") + " - Gratis)",
+                "Kamar Tidur",
                 "Dapur (Pokok:" + stapleStock + " Alat:" + kitchenEquipStock +
                         " Garam:" + saltStock + " Cabai:" + chiliStock + " Sayur:" + veggiePackStock + ")",
                 "Ruang Makan/Kulkas (Isi Kulkas:" + fridgeFoodStock + " Cemilan:" + snackStock + " Minuman:" + drinkStock + ")",
@@ -1148,19 +1161,64 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         activeHomeDialog.show();
         activeHomeDialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
             useHomeRoom(position);
+            if (position != 0) {
+                openHomeDialog();
+            }
+        });
+    }
+
+    private void openBedroomDialog() {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeBedroomDialog);
+
+        String mattressLabel = hasMattress
+                ? "Tidur di kasur (Sudah punya kasur)"
+                : "Tidur di kasur (Belum punya - beli di Toko Serbaguna)";
+        String matLabel = "Tidur di tikar gulung (Tersedia di kamar)";
+
+        String[] options = {mattressLabel, matLabel};
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Kamar Tidur " + driverName);
+        builder.setCancelable(false);
+        builder.setItems(options, (dialog, which) -> {
+            if (which == 0) {
+                if (!hasMattress) {
+                    speakAndLog("Anda belum punya kasur. Silakan beli kasur dulu di Toko Serbaguna, atau tidur di tikar gulung.");
+                    openBedroomDialog();
+                    return;
+                }
+                int bedBonus = hasBedding ? 10 : 0;
+                stamina = Math.min(100, stamina + 55 + bedBonus);
+                lapar = Math.min(100, lapar + 5);
+                haus = Math.min(100, haus + 5);
+                updateStatusUI();
+                speakAndLog("Anda tidur nyenyak di kasur" +
+                        (hasBedding ? " lengkap dengan bantal, guling, dan sprei." : ".") +
+                        " Stamina sekarang " + stamina + " persen.");
+            } else {
+                stamina = Math.min(100, stamina + 25);
+                lapar = Math.min(100, lapar + 8);
+                haus = Math.min(100, haus + 8);
+                updateStatusUI();
+                speakAndLog("Anda tidur di tikar gulung di dalam kamar. Stamina sekarang " + stamina + " persen.");
+            }
             openHomeDialog();
         });
+        builder.setNegativeButton("Kembali ke Rumah", (dialog, which) -> {
+            dismissDialogSafely(activeBedroomDialog);
+            openHomeDialog();
+        });
+
+        activeBedroomDialog = builder.create();
+        activeBedroomDialog.show();
     }
 
     private void useHomeRoom(int roomIndex) {
         switch (roomIndex) {
             case 0:
-                int bedBonus = hasBedding ? 10 : 0;
-                stamina = Math.min(100, stamina + 50 + bedBonus);
-                lapar = Math.min(100, lapar + 5);
-                haus = Math.min(100, haus + 5);
-                updateStatusUI();
-                speakAndLog("Di Kamar Tidur, Anda beristirahat nyenyak. Stamina sekarang " + stamina + " persen.");
+                dismissDialogSafely(activeHomeDialog);
+                openBedroomDialog();
                 break;
 
             case 1:
@@ -1678,6 +1736,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         super.onDestroy();
         dismissDialogSafely(activeSpbuDialog);
         dismissDialogSafely(activeHomeDialog);
+        dismissDialogSafely(activeBedroomDialog);
         dismissDialogSafely(activeHospitalDialog);
         dismissDialogSafely(activeSupermarketDialog);
         dismissDialogSafely(activeGeneralStoreDialog);
