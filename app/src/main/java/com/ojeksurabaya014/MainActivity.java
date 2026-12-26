@@ -1,4 +1,4 @@
-package com.ojeksurabaya013;
+package com.ojeksurabaya014;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -65,15 +65,26 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static final String KEY_GARAGE_MOTORS = "garage_motors";
     private static final String KEY_GARAGE_CARS = "garage_cars";
 
+    private static final String KEY_SALDO = "saldo_long";
+    private static final String KEY_STAMINA = "stamina";
+    private static final String KEY_LAPAR = "lapar";
+    private static final String KEY_HAUS = "haus";
+    private static final String KEY_MULAS = "mulas";
+    private static final String KEY_FUEL = "fuel_liters";
+    private static final String KEY_MAX_FUEL = "max_fuel";
+    private static final String KEY_LOC_IDX = "driver_loc_idx";
+    private static final String KEY_IS_SICK = "is_sick";
+    private static final String KEY_ILLNESS_NAME = "illness_name";
+    private static final String KEY_ILLNESS_FEE = "illness_fee";
+
     private static final int BACKPACK_CAPACITY = 20;
     private static final int FRIDGE_CAPACITY = 50;
     private static final int GARAGE_MOTOR_CAPACITY = 2;
     private static final int GARAGE_CAR_CAPACITY = 1;
 
-    // Patokan harga jual kendaraan (pasaran Indonesia)
-    private static final int SELL_PRICE_OLD_MOTOR = 10_000_000;
-    private static final int SELL_PRICE_NEW_MOTOR = 16_500_000;
-    private static final int SELL_PRICE_CAR = 100_000_000;
+    private static final long SELL_PRICE_OLD_MOTOR = 10_000_000L;
+    private static final long SELL_PRICE_NEW_MOTOR = 16_500_000L;
+    private static final long SELL_PRICE_CAR = 100_000_000L;
 
     // Text to Speech
     private TextToSpeech tts;
@@ -91,7 +102,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private TextView tvOrderInfo, tvLog;
     private Button btnTopGarage, btnFindOrder, btnStartRide, btnSwitchVehicle, btnSpbu, btnHome, btnHospital, btnSupermarket, btnGeneralStore, btnShowroom, btnBackpack, btnRest, btnSettings;
 
-    // Dialog aktif agar tidak keluar otomatis
+    // Dialog aktif
     private AlertDialog activeSpbuDialog;
     private AlertDialog activeGarageDialog;
     private AlertDialog activeHomeDialog;
@@ -118,7 +129,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private int lapar = 0;
     private int haus = 0;
     private int mulas = 0;
-    private int saldo = 1000000;
+    private long saldo = 1_000_000L;
 
     // Stok Dapur, Mandi & Swalayan
     private int stapleStock = 1;
@@ -196,7 +207,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             new VehicleItem("Mitsubishi", "Xpander GLS", 265000000, true, 45.0, 6)
     };
 
-    // Menu Dapur Indonesia
     private static class KitchenMenuItem {
         final String name;
         final boolean isDrink;
@@ -226,7 +236,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             new KitchenMenuItem("Wedang Jahe Hangat", true, 8000, 5, 40, 15)
     };
 
-    // Tas Ransel & Kulkas
     private static class BackpackItem {
         final String name;
         final String kind;
@@ -405,7 +414,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             new LocationPoint("Alun-Alun Mojokerto Kota", 2, 52, false),
             new LocationPoint("Stasiun Mojokerto Kota", 2, 51, false),
             new LocationPoint("Situs Trowulan (Majapahit), Mojokerto", 2, 62, false),
-            // Perluasan rute Jawa Timur khusus mobil
             new LocationPoint("Alun-Alun Gresik", 1, 26, true),
             new LocationPoint("Kota Pasuruan", 2, 66, true),
             new LocationPoint("Kota Malang (Kayutangan)", 3, 95, true),
@@ -439,7 +447,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private String origin = "";
     private String destination = "";
     private int distanceKm = 0;
-    private int currentFare = 0;
+    private long currentFare = 0L;
     private int progressKm = 0;
 
     private final Random random = new Random();
@@ -488,6 +496,18 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         ttsVolume = prefs.getFloat(KEY_TTS_VOLUME, 1.0f);
         ttsRate = prefs.getFloat(KEY_TTS_RATE, 1.0f);
+
+        saldo = prefs.getLong(KEY_SALDO, 1_000_000L);
+        stamina = prefs.getInt(KEY_STAMINA, 100);
+        lapar = prefs.getInt(KEY_LAPAR, 0);
+        haus = prefs.getInt(KEY_HAUS, 0);
+        mulas = prefs.getInt(KEY_MULAS, 0);
+        maxFuel = prefs.getFloat(KEY_MAX_FUEL, 5.0f);
+        fuelLiters = prefs.getFloat(KEY_FUEL, 4.0f);
+        currentDriverLocationIdx = Math.max(0, Math.min(locations.length - 1, prefs.getInt(KEY_LOC_IDX, 0)));
+        isSick = prefs.getBoolean(KEY_IS_SICK, false);
+        currentIllness = prefs.getString(KEY_ILLNESS_NAME, "");
+        currentIllnessFee = prefs.getInt(KEY_ILLNESS_FEE, 0);
 
         kitchenEquipStock = prefs.getInt(KEY_KITCHEN_EQ, 0);
         electronicsStock = prefs.getInt(KEY_ELECTRONICS_EQ, 0);
@@ -576,6 +596,17 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .putString(KEY_SHOWROOM_NAME, showroomName)
                 .putFloat(KEY_TTS_VOLUME, ttsVolume)
                 .putFloat(KEY_TTS_RATE, ttsRate)
+                .putLong(KEY_SALDO, saldo)
+                .putInt(KEY_STAMINA, stamina)
+                .putInt(KEY_LAPAR, lapar)
+                .putInt(KEY_HAUS, haus)
+                .putInt(KEY_MULAS, mulas)
+                .putFloat(KEY_MAX_FUEL, (float) maxFuel)
+                .putFloat(KEY_FUEL, (float) fuelLiters)
+                .putInt(KEY_LOC_IDX, currentDriverLocationIdx)
+                .putBoolean(KEY_IS_SICK, isSick)
+                .putString(KEY_ILLNESS_NAME, currentIllness)
+                .putInt(KEY_ILLNESS_FEE, currentIllnessFee)
                 .putInt(KEY_KITCHEN_EQ, kitchenEquipStock)
                 .putInt(KEY_ELECTRONICS_EQ, electronicsStock)
                 .putInt(KEY_FURNITURE_EQ, furnitureStock)
@@ -823,6 +854,21 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
     }
 
+    private void dismissAllDialogs() {
+        dismissDialogSafely(activeSpbuDialog);
+        dismissDialogSafely(activeGarageDialog);
+        dismissDialogSafely(activeHomeDialog);
+        dismissDialogSafely(activeBedroomDialog);
+        dismissDialogSafely(activeKitchenDialog);
+        dismissDialogSafely(activeFridgeDialog);
+        dismissDialogSafely(activeBathroomDialog);
+        dismissDialogSafely(activeHospitalDialog);
+        dismissDialogSafely(activeSupermarketDialog);
+        dismissDialogSafely(activeGeneralStoreDialog);
+        dismissDialogSafely(activeShowroomDialog);
+        dismissDialogSafely(activeBackpackDialog);
+    }
+
     private void setActionButtonsEnabled(boolean enabled) {
         btnTopGarage.setEnabled(enabled);
         btnFindOrder.setEnabled(enabled);
@@ -862,7 +908,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeGarageDialog);
 
         String[] options = {
-                "Ambil motor atau mobil",
+                "Ambil kendaraan (termasuk kendaraan bawaan tukang ojek)",
+                "Ambil motor atau mobil dari garasi",
                 "Pakai motor",
                 "Naik mobil",
                 "Jual kendaraan"
@@ -880,10 +927,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setCancelable(false);
         builder.setItems(options, (dialog, which) -> {
             if (which == 0) {
-                openTakeVehicleFromGarageDialog();
+                openTakeAnyVehicleDialog();
             } else if (which == 1) {
-                openGarageMotorChoiceDialog();
+                openTakeVehicleFromGarageDialog();
             } else if (which == 2) {
+                openGarageMotorChoiceDialog();
+            } else if (which == 3) {
                 useGarageCar();
             } else {
                 openSellVehicleDialog();
@@ -894,6 +943,80 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             openGarageDialog();
         });
         builder.setNegativeButton("Tutup", (dialog, which) -> dismissDialogSafely(activeGarageDialog));
+
+        activeGarageDialog = builder.create();
+        activeGarageDialog.show();
+    }
+
+    private void openTakeAnyVehicleDialog() {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeGarageDialog);
+
+        final List<String> labels = new ArrayList<>();
+        final List<String> kinds = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+
+        String bawaanMotor = (oldMotorName != null && !oldMotorName.isEmpty()) ? oldMotorName : bikeType;
+        labels.add("Motor Bawaan Tukang Ojek: " + bawaanMotor);
+        kinds.add("DEFAULT_MOTOR");
+        names.add(bawaanMotor);
+
+        if (hasNewMotor && newMotorName != null && !newMotorName.isEmpty()
+                && !newMotorName.equalsIgnoreCase(bawaanMotor)) {
+            labels.add("Motor Baru: " + newMotorName);
+            kinds.add("NEW_MOTOR");
+            names.add(newMotorName);
+        }
+
+        for (String gm : garageMotors) {
+            if (!gm.equalsIgnoreCase(bawaanMotor) && !gm.equalsIgnoreCase(newMotorName)) {
+                labels.add("Garasi Motor: " + gm);
+                kinds.add("GARAGE_MOTOR");
+                names.add(gm);
+            }
+        }
+
+        if (hasCar && carName != null && !carName.isEmpty()) {
+            labels.add("Mobil: " + carName);
+            kinds.add("CAR");
+            names.add(carName);
+        } else {
+            for (String gc : garageCars) {
+                labels.add("Garasi Mobil: " + gc);
+                kinds.add("GARAGE_CAR");
+                names.add(gc);
+            }
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Ambil Kendaraan (Termasuk Bawaan)");
+        builder.setCancelable(false);
+        builder.setItems(labels.toArray(new String[0]), (dialog, which) -> {
+            String kind = kinds.get(which);
+            String chosen = names.get(which);
+
+            if ("CAR".equals(kind) || "GARAGE_CAR".equals(kind)) {
+                carName = chosen;
+                hasCar = true;
+                usingCar = true;
+                garageCars.remove(chosen);
+            } else {
+                bikeType = chosen;
+                if ("DEFAULT_MOTOR".equals(kind)) {
+                    hasOldMotor = true;
+                    oldMotorName = chosen;
+                }
+                usingCar = false;
+                garageMotors.remove(chosen);
+            }
+
+            activeVehicleParkedInGarage = false;
+            saveSettings();
+            refreshLocationButtonLabels();
+            updateStatusUI();
+            speakAndLog("Kendaraan " + chosen + " diambil dan siap dipakai.");
+        });
+        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
 
         activeGarageDialog = builder.create();
         activeGarageDialog.show();
@@ -1384,7 +1507,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // SWALAYAN (TERMASUK LAUK MENTAH)
+    // SWALAYAN
     // ==========================================
     private void openSupermarketDialog() {
         if (!isActivityAlive() || isRiding) return;
@@ -1472,6 +1595,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             currentIllnessFee = chosen.fee;
             hasOrder = false;
             btnStartRide.setEnabled(false);
+            saveSettings();
             updateStatusUI();
             speakAndLog(driverName + " sakit " + currentIllness + ". Berobat ke " + hospitalName + ".");
         }
@@ -1493,6 +1617,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 saldo -= currentIllnessFee;
                 isSick = false;
                 stamina = Math.max(stamina, 65);
+                saveSettings();
                 updateStatusUI();
                 speakAndLog("Sembuh dari " + currentIllness + " di " + hospitalName + ".");
             }
@@ -1552,6 +1677,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 stamina = Math.min(100, stamina + 25);
                 speakAndLog("Tidur di tikar gulung. Stamina " + stamina + "%.");
             }
+            saveSettings();
             updateStatusUI();
             openHomeDialog();
         });
@@ -1607,6 +1733,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                             haus = Math.max(0, haus - m.thirstRelief);
                             stamina = Math.min(100, stamina + m.staminaGain);
                             triggerOvereatingMulasIfNeeded(!m.isDrink);
+                            saveSettings();
                             updateStatusUI();
                             speakAndLog("Menyantap masakan instan " + m.name + ".");
                         } else {
@@ -1694,6 +1821,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             } else {
                 mulas = 0;
                 stamina = Math.min(100, stamina + 10);
+                saveSettings();
                 updateStatusUI();
                 speakAndLog("Buang air besar selesai. Perut yang mulas sudah lega.");
                 if (fromSpbu) openSpbuDialog();
@@ -1746,13 +1874,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (carMode) {
             int maxCap = getActiveCarPassengerCapacity();
             passengerCount = 2 + random.nextInt(Math.max(1, maxCap - 1));
-            int ratePerKm = 5500;
-            int zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 25000;
-            currentFare = (int) ((distanceKm * ratePerKm + zoneBonus) * (1.0 + (passengerCount - 1) * 0.35));
+            long ratePerKm = 5500L;
+            long zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 25000L;
+            currentFare = (long) ((distanceKm * ratePerKm + zoneBonus) * (1.0 + (passengerCount - 1) * 0.35));
         } else {
             passengerCount = 1;
-            int ratePerKm = 2500;
-            int zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 5000;
+            long ratePerKm = 2500L;
+            long zoneBonus = Math.abs(locations[originIdx].zone - locations[destIdx].zone) * 5000L;
             currentFare = distanceKm * ratePerKm + zoneBonus;
         }
 
@@ -1798,6 +1926,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         stamina = Math.max(0, stamina - (usingCar && hasCar ? 12 : 8));
         lapar = Math.min(100, lapar + 6);
         haus = Math.min(100, haus + 8);
+        saveSettings();
         updateStatusUI();
         setActionButtonsEnabled(true);
         speakAndLog("Sampai di " + destination + ". Tarif " + formatRupiah(currentFare) + " diterima.");
@@ -1826,10 +1955,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             } else {
                 int price = (which == 1) ? pertamaxPrice : pertalitePrice;
                 int liters = (usingCar && hasCar) ? 10 : 2;
-                int cost = liters * price;
+                long cost = (long) liters * price;
                 if (saldo >= cost && fuelLiters < maxFuel) {
                     saldo -= cost;
                     fuelLiters = Math.min(maxFuel, fuelLiters + liters);
+                    saveSettings();
                     updateStatusUI();
                     speakAndLog("Mengisi " + liters + " liter di " + spbuName + ".");
                 } else {
@@ -1847,6 +1977,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private void takeRest() {
         if (isRiding) return;
         stamina = Math.min(100, stamina + 35);
+        saveSettings();
         updateStatusUI();
         speakAndLog("Istirahat selesai. Stamina " + stamina + "%.");
     }
@@ -1870,10 +2001,20 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         EditText inHospital = addLabeledEdit(layout, "Nama Rumah Sakit", hospitalName);
         EditText inShowroom = addLabeledEdit(layout, "Nama Showroom Motor & Mobil", showroomName);
 
+        TextView tvVol = new TextView(this);
+        tvVol.setText("Volume Suara TTS (" + Math.round(ttsVolume * 100f) + "%)");
+        tvVol.setTypeface(null, Typeface.BOLD);
+        layout.addView(tvVol);
+
         SeekBar seekVol = new SeekBar(this);
         seekVol.setMax(100);
         seekVol.setProgress(Math.round(ttsVolume * 100f));
         layout.addView(seekVol);
+
+        TextView tvRate = new TextView(this);
+        tvRate.setText("Kecepatan Bicara TTS (" + String.format(Locale.US, "%.2f", ttsRate) + "x)");
+        tvRate.setTypeface(null, Typeface.BOLD);
+        layout.addView(tvRate);
 
         SeekBar seekRate = new SeekBar(this);
         seekRate.setMax(200);
@@ -1949,7 +2090,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 "\nBBM: " + String.format(Locale.US, "%.1f", fuelLiters) + "L");
     }
 
-    private String formatRupiah(int amount) {
+    private String formatRupiah(long amount) {
         return rupiahFormat.format(amount).replace(",00", "");
     }
 
@@ -1986,20 +2127,16 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        dismissAllDialogs();
+        saveSettings();
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
-        dismissDialogSafely(activeSpbuDialog);
-        dismissDialogSafely(activeGarageDialog);
-        dismissDialogSafely(activeHomeDialog);
-        dismissDialogSafely(activeBedroomDialog);
-        dismissDialogSafely(activeKitchenDialog);
-        dismissDialogSafely(activeFridgeDialog);
-        dismissDialogSafely(activeBathroomDialog);
-        dismissDialogSafely(activeHospitalDialog);
-        dismissDialogSafely(activeSupermarketDialog);
-        dismissDialogSafely(activeGeneralStoreDialog);
-        dismissDialogSafely(activeShowroomDialog);
-        dismissDialogSafely(activeBackpackDialog);
+        dismissAllDialogs();
         handler.removeCallbacks(clockRunnable);
         if (rideRunnable != null) handler.removeCallbacks(rideRunnable);
         if (tts != null) {

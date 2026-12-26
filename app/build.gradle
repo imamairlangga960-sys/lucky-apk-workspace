@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.ojeksurabaya013'
+    namespace 'com.ojeksurabaya014'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.ojeksurabaya013"
+        applicationId "com.ojeksurabaya014"
         minSdk 24
         targetSdk 34
-        versionCode 13
-        versionName "0.0.2.3"
+        versionCode 14
+        versionName "0.0.2.4"
     }
 
     buildTypes {
