@@ -1,4 +1,4 @@
-package com.ojeksurabaya014;
+package com.ojeksurabaya015;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -908,6 +908,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         dismissDialogSafely(activeGarageDialog);
 
         String[] options = {
+                "Keluarkan motor",
                 "Ambil kendaraan (termasuk kendaraan bawaan tukang ojek)",
                 "Ambil motor atau mobil dari garasi",
                 "Pakai motor",
@@ -927,12 +928,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.setCancelable(false);
         builder.setItems(options, (dialog, which) -> {
             if (which == 0) {
-                openTakeAnyVehicleDialog();
+                openTakeMotorOutDialog();
             } else if (which == 1) {
-                openTakeVehicleFromGarageDialog();
+                openTakeAnyVehicleDialog();
             } else if (which == 2) {
-                openGarageMotorChoiceDialog();
+                openTakeVehicleFromGarageDialog();
             } else if (which == 3) {
+                openGarageMotorChoiceDialog();
+            } else if (which == 4) {
                 useGarageCar();
             } else {
                 openSellVehicleDialog();
@@ -943,6 +946,56 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             openGarageDialog();
         });
         builder.setNegativeButton("Tutup", (dialog, which) -> dismissDialogSafely(activeGarageDialog));
+
+        activeGarageDialog = builder.create();
+        activeGarageDialog.show();
+    }
+
+    private void openTakeMotorOutDialog() {
+        if (!isActivityAlive()) return;
+        dismissDialogSafely(activeGarageDialog);
+
+        final List<String> labels = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+
+        for (String gm : garageMotors) {
+            if (gm != null && !gm.isEmpty() && !names.contains(gm)) {
+                labels.add("Garasi: " + gm);
+                names.add(gm);
+            }
+        }
+
+        if (hasNewMotor && newMotorName != null && !newMotorName.isEmpty() && !names.contains(newMotorName)) {
+            labels.add("Motor Baru: " + newMotorName);
+            names.add(newMotorName);
+        }
+
+        String bawaanMotor = (oldMotorName != null && !oldMotorName.isEmpty()) ? oldMotorName : bikeType;
+        if (bawaanMotor != null && !bawaanMotor.isEmpty() && !names.contains(bawaanMotor)) {
+            labels.add("Motor Bawaan: " + bawaanMotor);
+            names.add(bawaanMotor);
+        }
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Keluarkan Motor");
+        builder.setCancelable(false);
+        builder.setItems(labels.toArray(new String[0]), (dialog, which) -> {
+            String chosen = names.get(which);
+            bikeType = chosen;
+            if (chosen.equalsIgnoreCase(bawaanMotor)) {
+                hasOldMotor = true;
+                oldMotorName = chosen;
+            }
+            usingCar = false;
+            activeVehicleParkedInGarage = false;
+            garageMotors.remove(chosen);
+
+            saveSettings();
+            refreshLocationButtonLabels();
+            updateStatusUI();
+            speakAndLog("Motor " + chosen + " dikeluarkan dari garasi dan siap dipakai.");
+        });
+        builder.setNegativeButton("Kembali", (dialog, which) -> openGarageDialog());
 
         activeGarageDialog = builder.create();
         activeGarageDialog.show();
