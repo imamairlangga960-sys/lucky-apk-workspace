@@ -1,4 +1,4 @@
-package com.ojeksurabaya020;
+package com.ojeksurabaya021;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -103,6 +103,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private float ttsRate = 1.0f;
     private boolean bgmMuted = false;
     private MediaPlayer bgmPlayer;
+    private MediaPlayer ridePlayer;
     private MediaPlayer sfxPlayer;
 
     // Handler untuk waktu otomatis & simulasi perjalanan
@@ -127,6 +128,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private AlertDialog activeGeneralStoreDialog;
     private AlertDialog activeShowroomDialog;
     private AlertDialog activeBackpackDialog;
+    private AlertDialog activeSubDialog;
 
     // Nama lokasi yang bisa diubah di Pengaturan
     private String driverName = "Pak Joko";
@@ -656,6 +658,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             tts.setSpeechRate(ttsRate);
         }
         applyBgmVolume();
+        applyRideVolume();
     }
 
     private boolean spendMoney(long amount) {
@@ -668,7 +671,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     // ==========================================
-    // BACKSOUND & EFEK SUARA (MP3)
+    // BACKSOUND, SUARA MOTOR & EFEK SUARA (MP3)
     // ==========================================
     private void applyBgmVolume() {
         if (bgmPlayer == null) return;
@@ -676,8 +679,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         bgmPlayer.setVolume(vol, vol);
     }
 
+    private void applyRideVolume() {
+        if (ridePlayer == null) return;
+        float vol = bgmMuted ? 0.0f : clampFloat(ttsVolume * 0.75f, 0.0f, 1.0f);
+        ridePlayer.setVolume(vol, vol);
+    }
+
     private void startBacksound() {
-        if (!isActivityAlive()) return;
+        if (!isActivityAlive() || isRiding) return;
         try {
             if (bgmPlayer == null) {
                 bgmPlayer = MediaPlayer.create(this, R.raw.backsound);
@@ -706,6 +715,39 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
     }
 
+    private void startRideAudio() {
+        if (!isActivityAlive()) return;
+        pauseBacksound();
+        try {
+            stopRideAudio();
+            ridePlayer = MediaPlayer.create(this, R.raw.motor_berjalan);
+            if (ridePlayer == null) {
+                speakAndLog("File motor_berjalan.mp3 tidak ditemukan di res/raw.");
+                return;
+            }
+            ridePlayer.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            ridePlayer.setLooping(true);
+            applyRideVolume();
+            ridePlayer.start();
+        } catch (Exception e) {
+            speakAndLog("Gagal memutar audio motor berjalan.");
+        }
+    }
+
+    private void stopRideAudio() {
+        if (ridePlayer != null) {
+            try {
+                if (ridePlayer.isPlaying()) ridePlayer.stop();
+                ridePlayer.release();
+            } catch (Exception ignored) {
+            }
+            ridePlayer = null;
+        }
+    }
+
     private void playMoneySound() {
         if (!isActivityAlive()) return;
         try {
@@ -731,6 +773,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void releaseAudioPlayers() {
+        stopRideAudio();
         if (bgmPlayer != null) {
             try {
                 if (bgmPlayer.isPlaying()) bgmPlayer.stop();
@@ -831,6 +874,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         switchParams.setMargins(0, 0, 6, 10);
         btnSwitchVehicle.setLayoutParams(switchParams);
         btnSwitchVehicle.setOnClickListener(v -> toggleVehicleMode());
+        btnSwitchVehicle.setOnLongClickListener(v -> {
+            speakAndLog(btnSwitchVehicle.getText().toString());
+            return true;
+        });
         modeBalanceRow.addView(btnSwitchVehicle);
 
         btnCheckBalance = new Button(this);
@@ -843,6 +890,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         balParams.setMargins(6, 0, 0, 10);
         btnCheckBalance.setLayoutParams(balParams);
         btnCheckBalance.setOnClickListener(v -> speakLastBalance());
+        btnCheckBalance.setOnLongClickListener(v -> {
+            speakLastBalance();
+            return true;
+        });
         modeBalanceRow.addView(btnCheckBalance);
 
         rootLayout.addView(modeBalanceRow);
@@ -957,6 +1008,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.setMargins(0, 0, 0, 10);
         btn.setLayoutParams(params);
+        btn.setOnLongClickListener(v -> {
+            speakAndLog(btn.getText().toString().replace("\n", " "));
+            return true;
+        });
         return btn;
     }
 
@@ -970,6 +1025,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
         params.setMargins(2, 0, 2, 0);
         btn.setLayoutParams(params);
+        btn.setOnLongClickListener(v -> {
+            speakAndLog(btn.getText().toString().replace("\n", " "));
+            return true;
+        });
         return btn;
     }
 
@@ -986,7 +1045,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
     }
 
+    private void dismissSubDialog() {
+        dismissDialogSafely(activeSubDialog);
+        activeSubDialog = null;
+    }
+
     private void dismissAllDialogs() {
+        dismissSubDialog();
         dismissDialogSafely(activeSpbuDialog);
         dismissDialogSafely(activeHomeDialog);
         dismissDialogSafely(activeBedroomDialog);
@@ -1145,9 +1210,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             BackpackItem item = backpackItems.get(which);
             if ("FOOD".equals(item.kind) || "DRINK".equals(item.kind)) {
                 String[] opts = {"Konsumsi sekarang", "Taruh di kulkas 1 pintu"};
-                new AlertDialog.Builder(this)
+                dismissSubDialog();
+                AlertDialog sub = new AlertDialog.Builder(this)
                         .setTitle(item.name)
+                        .setCancelable(false)
                         .setItems(opts, (d, opt) -> {
+                            dismissSubDialog();
                             backpackItems.remove(which);
                             if (opt == 0) {
                                 boolean isFood = "FOOD".equals(item.kind);
@@ -1170,7 +1238,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                             updateStatusUI();
                             if (isActivityAlive()) openBackpackDialog();
                         })
-                        .show();
+                        .setNegativeButton("Batal", (d, w) -> dismissSubDialog())
+                        .create();
+                activeSubDialog = sub;
+                sub.show();
             } else {
                 backpackItems.remove(which);
                 if ("KITCHEN".equals(item.kind)) kitchenEquipStock++;
@@ -1464,9 +1535,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     "Masak sendiri",
                     "Masakan instan langsung makan (" + formatRupiah(m.instantCost) + ")"
             };
-            new AlertDialog.Builder(this)
+            dismissSubDialog();
+            AlertDialog sub = new AlertDialog.Builder(this)
                     .setTitle(m.name)
+                    .setCancelable(false)
                     .setItems(opts, (d, opt) -> {
+                        dismissSubDialog();
                         if (opt == 0) {
                             if (kitchenEquipStock <= 0) {
                                 speakAndLog("Tidak punya peralatan memasak. Beli di " + generalStoreName + ".");
@@ -1493,7 +1567,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                         }
                         if (isActivityAlive()) openKitchenDialog();
                     })
-                    .show();
+                    .setNegativeButton("Batal", (d, w) -> dismissSubDialog())
+                    .create();
+            activeSubDialog = sub;
+            sub.show();
         });
         builder.setNegativeButton("Kembali", (dialog, which) -> openHomeDialog());
 
@@ -1650,6 +1727,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         progressKm = 0;
         setActionButtonsEnabled(false);
 
+        startRideAudio();
         speakAndLog("Hati-hati di jalan, selamat sampai tujuan.");
 
         double kmPerLiter = (usingCar && hasCar) ? 14.0 : 45.0;
@@ -1671,6 +1749,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void finishRide() {
         isRiding = false;
+        stopRideAudio();
+        startBacksound();
+
         currentDriverLocationIdx = destIdx;
         saldo += currentFare;
         stamina = Math.max(0, stamina - (usingCar && hasCar ? 12 : 8));
@@ -1760,7 +1841,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         EditText inShowroom = addLabeledEdit(layout, "Nama Showroom Motor & Mobil", showroomName);
 
         CheckBox cbMuteBgm = new CheckBox(this);
-        cbMuteBgm.setText("Matikan Backsound (backsound.mp3)");
+        cbMuteBgm.setText("Matikan Backsound & Audio Motor");
         cbMuteBgm.setChecked(bgmMuted);
         layout.addView(cbMuteBgm);
 
@@ -1784,10 +1865,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         seekRate.setProgress(Math.max(50, Math.round(ttsRate * 100f)));
         layout.addView(seekRate);
 
-        new AlertDialog.Builder(this)
+        dismissSubDialog();
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Pengaturan")
                 .setView(scroll)
                 .setPositiveButton("Simpan", (d, w) -> {
+                    dismissSubDialog();
                     driverName = nonEmpty(inDriver.getText().toString(), driverName);
                     spbuName = nonEmpty(inSpbu.getText().toString(), spbuName);
                     supermarketName = nonEmpty(inSuper.getText().toString(), supermarketName);
@@ -1803,8 +1886,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     updateStatusUI();
                     speakAndLog("Pengaturan lokasi dan audio disimpan.");
                 })
-                .setNegativeButton("Batal", null)
-                .show();
+                .setNegativeButton("Batal", (d, w) -> dismissSubDialog())
+                .create();
+        activeSubDialog = dialog;
+        dialog.show();
     }
 
     private EditText addLabeledEdit(LinearLayout parent, String label, String value) {
@@ -1908,7 +1993,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onResume() {
         super.onResume();
-        startBacksound();
+        if (!isRiding) {
+            startBacksound();
+        }
     }
 
     @Override
@@ -1916,6 +2003,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         super.onPause();
         dismissAllDialogs();
         pauseBacksound();
+        stopRideAudio();
+        if (isRiding && rideRunnable != null) {
+            handler.removeCallbacks(rideRunnable);
+            isRiding = false;
+            setActionButtonsEnabled(true);
+        }
         saveSettings();
     }
 
