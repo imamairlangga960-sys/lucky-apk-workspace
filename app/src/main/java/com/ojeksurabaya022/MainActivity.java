@@ -670,6 +670,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         return true;
     }
 
+    private int findRawResourceId(String name) {
+        return getResources().getIdentifier(name, "raw", getPackageName());
+    }
+
     // ==========================================
     // BACKSOUND, SUARA MOTOR & EFEK SUARA (MP3)
     // ==========================================
@@ -689,9 +693,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (!isActivityAlive() || isRiding) return;
         try {
             if (bgmPlayer == null) {
-                bgmPlayer = MediaPlayer.create(this, R.raw.backsound);
+                int resId = findRawResourceId("backsound");
+                if (resId == 0) {
+                    speakAndLog("File backsound belum ditemukan di res/raw.");
+                    return;
+                }
+                bgmPlayer = MediaPlayer.create(this, resId);
                 if (bgmPlayer == null) {
-                    speakAndLog("File backsound.mp3 tidak ditemukan di res/raw.");
+                    speakAndLog("Gagal memuat backsound.");
                     return;
                 }
                 bgmPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -720,9 +729,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         pauseBacksound();
         try {
             stopRideAudio();
-            ridePlayer = MediaPlayer.create(this, R.raw.motor_berjalan);
+            int resId = findRawResourceId("motor_berjalan");
+            if (resId == 0) {
+                speakAndLog("File motor_berjalan belum ada di res/raw, perjalanan tetap lanjut.");
+                return;
+            }
+            ridePlayer = MediaPlayer.create(this, resId);
             if (ridePlayer == null) {
-                speakAndLog("File motor_berjalan.mp3 tidak ditemukan di res/raw.");
+                speakAndLog("Gagal memuat audio motor berjalan.");
                 return;
             }
             ridePlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -755,7 +769,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 sfxPlayer.release();
                 sfxPlayer = null;
             }
-            sfxPlayer = MediaPlayer.create(this, R.raw.uang);
+            int resId = findRawResourceId("uang");
+            if (resId == 0) return;
+            sfxPlayer = MediaPlayer.create(this, resId);
             if (sfxPlayer == null) return;
             sfxPlayer.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -1492,7 +1508,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (which == 0) {
                 if (!hasMattress) {
                     speakAndLog("Belum punya kasur. Beli di " + generalStoreName + " atau tidur di tikar gulung.");
-                    openBedroomDialog();
+                    if (isActivityAlive()) openBedroomDialog();
                     return;
                 }
                 stamina = Math.min(100, stamina + 55 + (hasBedding ? 10 : 0));
@@ -1503,7 +1519,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
             saveSettings();
             updateStatusUI();
-            openHomeDialog();
+            if (isActivityAlive()) openHomeDialog();
         });
         builder.setNegativeButton("Kembali", (dialog, which) -> openHomeDialog());
 
@@ -1584,12 +1600,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         if (!hasFridge) {
             speakAndLog("Belum punya kulkas 1 pintu. Beli di " + generalStoreName + ".");
-            openHomeDialog();
+            if (isActivityAlive()) openHomeDialog();
             return;
         }
         if (fridgeItems.isEmpty()) {
             speakAndLog("Kulkas 1 pintu (50 item) masih kosong.");
-            openHomeDialog();
+            if (isActivityAlive()) openHomeDialog();
             return;
         }
 
@@ -1637,7 +1653,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (!fromSpbu && which == 0) {
                 if (bathSupplyStock <= 0) {
                     speakAndLog("Belum punya peralatan mandi. Beli di " + supermarketName + ".");
-                    openBathroomDialog(false);
+                    if (isActivityAlive()) openBathroomDialog(false);
                     return;
                 }
                 bathSupplyStock--;
@@ -1646,15 +1662,17 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 saveSettings();
                 updateStatusUI();
                 speakAndLog("Mandi selesai. Badan segar.");
-                openHomeDialog();
+                if (isActivityAlive()) openHomeDialog();
             } else {
                 mulas = 0;
                 stamina = Math.min(100, stamina + 10);
                 saveSettings();
                 updateStatusUI();
                 speakAndLog("Buang air besar selesai. Perut yang mulas sudah lega.");
-                if (fromSpbu) openSpbuDialog();
-                else openHomeDialog();
+                if (isActivityAlive()) {
+                    if (fromSpbu) openSpbuDialog();
+                    else openHomeDialog();
+                }
             }
         });
         builder.setNegativeButton("Kembali", (dialog, which) -> {
