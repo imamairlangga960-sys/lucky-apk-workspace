@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.pesawat1'
+    namespace 'com.pesawat2'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.pesawat1"
+        applicationId "com.pesawat2"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "0.0.02"
+        versionCode 2
+        versionName "0.0.03"
     }
 
     buildTypes {
