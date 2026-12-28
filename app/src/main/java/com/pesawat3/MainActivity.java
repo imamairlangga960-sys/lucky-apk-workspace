@@ -1,4 +1,4 @@
-package com.pesawat2;
+package com.pesawat3;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -21,7 +21,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -29,9 +31,9 @@ import java.util.Random;
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
 
     // UI Components
-    private TextView tvStatus, tvInstrumen, tvInfoMisi, tvLaluLintas, tvLog, tvLabelBandara;
+    private TextView tvTanggalPojok, tvStatus, tvInstrumen, tvInfoMisi, tvLaluLintas, tvLog, tvLabelBandara;
     private Button btnPilihRute, btnBoarding, btnTakeOff, btnLand, btnBeliBbm, btnServis;
-    private Button btnFoodCourt, btnSuperMall;
+    private Button btnRuanganBandara, btnShowroom;
     private Button btnNaik, btnTurun, btnKiri, btnKanan, btnGas, btnRem;
     private Button btnBukaPengaturan, btnTtsToggle;
     private LinearLayout panelTerbang, panelBandara, panelPengaturan;
@@ -53,12 +55,30 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static final long PAJAK_LANDING_PEMAIN = 500000;
     private static final double TARIF_PAJAK_FOOD_COURT = 0.10; // Wajib 10%
     private static final double TARIF_PAJAK_SUPER_MALL = 0.12; // Wajib 12%
+    private String namaPesawatAktif = "ATR 72-600";
     private int kapasitasKursi = 72;
     private int penumpangSaatIni = 0;
     private double bahanBakar = 100.0;
     private double kondisiPesawat = 100.0;
     private String namaBandaraSendiri = "Juanda (Surabaya)";
     private String bandaraSaatIni = "Juanda (Surabaya)";
+
+    // Showroom Pesawat
+    private static class ModelPesawat {
+        final String nama;
+        final int bangku;
+        final long harga;
+        final String kualitas;
+
+        ModelPesawat(String nama, int bangku, long harga, String kualitas) {
+            this.nama = nama;
+            this.bangku = bangku;
+            this.harga = harga;
+            this.kualitas = kualitas;
+        }
+    }
+
+    private final List<ModelPesawat> daftarShowroom = new ArrayList<>();
 
     // Katalog 100 Food Court & 200 Super Mall
     private static class ItemKomersial {
@@ -94,7 +114,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // Lalu Lintas Pesawat Datang & Pergi
     private static class PesawatLaluLintas {
         String nomorPenerbangan;
-        boolean sedangDatang; // true = datang ke bandara ini, false = pergi dari bandara ini
+        boolean sedangDatang;
         String kotaTerkait;
         int sisaDetik;
         long pajakBerhenti;
@@ -159,6 +179,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         prefs = getSharedPreferences("SimPesawatPrefs", Context.MODE_PRIVATE);
         muatData();
+        siapkanShowroom();
         siapkanKatalogKomersial();
 
         tts = new TextToSpeech(this, this);
@@ -183,6 +204,16 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
     }
 
+    private void siapkanShowroom() {
+        daftarShowroom.clear();
+        daftarShowroom.add(new ModelPesawat("ATR 72-600", 72, 12000000, "Menengah (Regional)"));
+        daftarShowroom.add(new ModelPesawat("Airbus A320neo", 180, 38000000, "Bagus (Komersial)"));
+        daftarShowroom.add(new ModelPesawat("Boeing 737 MAX 8", 189, 42000000, "Bagus (Komersial)"));
+        daftarShowroom.add(new ModelPesawat("Boeing 787-9 Dreamliner", 290, 95000000, "Premium (Jarak Jauh)"));
+        daftarShowroom.add(new ModelPesawat("Airbus A350-900", 325, 120000000, "Eksekutif (Ultra Long-Haul)"));
+        daftarShowroom.add(new ModelPesawat("Boeing 747-8", 410, 175000000, "Flagship (Kapasitas Jumbo)"));
+    }
+
     private void siapkanKatalogKomersial() {
         String[] dasarMakanan = {
                 "Nasi Goreng", "Mie Goreng", "Soto Ayam", "Rawon", "Sate Ayam",
@@ -196,12 +227,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         daftarFoodCourt.clear();
         for (int i = 1; i <= 100; i++) {
-            String nama;
-            if (i <= 65) {
-                nama = dasarMakanan[(i - 1) % dasarMakanan.length] + " #" + i;
-            } else {
-                nama = dasarMinuman[(i - 1) % dasarMinuman.length] + " #" + i;
-            }
+            String nama = (i <= 65)
+                    ? dasarMakanan[(i - 1) % dasarMakanan.length] + " #" + i
+                    : dasarMinuman[(i - 1) % dasarMinuman.length] + " #" + i;
             long harga = (18 + (i % 45)) * 1000L;
             daftarFoodCourt.add(new ItemKomersial(nama, harga));
         }
@@ -221,6 +249,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
     }
 
+    private String formatHariTanggalSekarang() {
+        SimpleDateFormat sdf = new SimpleDateFormat("EEEE, dd MMMM yyyy", new Locale("id", "ID"));
+        return sdf.format(new Date());
+    }
+
     private void buatTampilanProgramatik() {
         ScrollView scrollView = new ScrollView(this);
         scrollView.setBackgroundColor(Color.parseColor("#0F172A"));
@@ -229,26 +262,46 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(32, 32, 32, 32);
 
+        // Baris Atas: Kiri = Hari & Tanggal, Kanan = Pengaturan
+        LinearLayout topBar = buatBarisHorizontal();
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(0, 0, 0, 12);
+
+        tvTanggalPojok = new TextView(this);
+        tvTanggalPojok.setText("📅 " + formatHariTanggalSekarang());
+        tvTanggalPojok.setTextColor(Color.parseColor("#CBD5E1"));
+        tvTanggalPojok.setTextSize(12);
+        tvTanggalPojok.setTypeface(null, Typeface.BOLD);
+        tvTanggalPojok.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        topBar.addView(tvTanggalPojok);
+
+        btnBukaPengaturan = new Button(this);
+        btnBukaPengaturan.setText("⚙️ Pengaturan");
+        btnBukaPengaturan.setBackgroundColor(Color.parseColor("#475569"));
+        btnBukaPengaturan.setTextColor(Color.WHITE);
+        btnBukaPengaturan.setTextSize(12);
+        btnBukaPengaturan.setAllCaps(false);
+        btnBukaPengaturan.setOnClickListener(v -> togglePanelPengaturan());
+        topBar.addView(btnBukaPengaturan);
+
+        root.addView(topBar);
+
+        panelPengaturan = bangunPanelPengaturan();
+        panelPengaturan.setVisibility(LinearLayout.GONE);
+        root.addView(panelPengaturan);
+
         TextView tvJudul = new TextView(this);
         tvJudul.setText("✈️ SKYPILOT INDONESIA");
         tvJudul.setTextSize(22);
         tvJudul.setTypeface(null, Typeface.BOLD);
         tvJudul.setTextColor(Color.parseColor("#38BDF8"));
         tvJudul.setGravity(Gravity.CENTER);
-        tvJudul.setPadding(0, 0, 0, 16);
+        tvJudul.setPadding(0, 4, 0, 16);
         root.addView(tvJudul);
 
         tvStatus = buatKartuTeks(root, "#1E293B", "#F8FAFC", 15);
         tvInstrumen = buatKartuTeks(root, "#0C4A6E", "#E0F2FE", 16);
         tvInfoMisi = buatKartuTeks(root, "#1E293B", "#FDE047", 14);
-
-        btnBukaPengaturan = buatTombol("⚙️ PENGATURAN (Bandara & Suara TTS)", "#475569");
-        btnBukaPengaturan.setOnClickListener(v -> togglePanelPengaturan());
-        root.addView(btnBukaPengaturan);
-
-        panelPengaturan = bangunPanelPengaturan();
-        panelPengaturan.setVisibility(LinearLayout.GONE);
-        root.addView(panelPengaturan);
 
         // Panel Bandara
         panelBandara = new LinearLayout(this);
@@ -267,15 +320,15 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         panelBandara.addView(btnBoarding);
 
         LinearLayout rowKomersial = buatBarisHorizontal();
-        btnFoodCourt = buatTombol("🍽️ Food Court (100 Menu)", "#BE185D");
-        btnFoodCourt.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        btnFoodCourt.setOnClickListener(v -> bukaDialogFoodCourt());
+        btnRuanganBandara = buatTombol("🏬 Ruangan Bandara (FC & Mall)", "#BE185D");
+        btnRuanganBandara.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        btnRuanganBandara.setOnClickListener(v -> bukaDialogRuanganBandara());
 
-        btnSuperMall = buatTombol("🛍️ Super Mall (200 Barang)", "#1D4ED8");
-        btnSuperMall.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        btnSuperMall.setOnClickListener(v -> bukaDialogSuperMall());
-        rowKomersial.addView(btnFoodCourt);
-        rowKomersial.addView(btnSuperMall);
+        btnShowroom = buatTombol("🛫 Showroom Pesawat", "#0369A1");
+        btnShowroom.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        btnShowroom.setOnClickListener(v -> bukaDialogShowroom());
+        rowKomersial.addView(btnRuanganBandara);
+        rowKomersial.addView(btnShowroom);
         panelBandara.addView(rowKomersial);
 
         LinearLayout rowLayanan = buatBarisHorizontal();
@@ -356,34 +409,60 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         setContentView(scrollView);
     }
 
-    // --- FOOD COURT & SUPER MALL (PAJAK WAJIB) ---
+    // --- SHOWROOM PESAWAT ---
 
-    private void bukaDialogFoodCourt() {
-        StringBuilder contoh = new StringBuilder();
-        for (int i = 0; i < 5; i++) {
-            ItemKomersial it = daftarFoodCourt.get(i);
-            contoh.append("• ").append(it.nama).append(" (").append(formatRupiah.format(it.harga)).append(")\n");
+    private void bukaDialogShowroom() {
+        String[] opsi = new String[daftarShowroom.size()];
+        for (int i = 0; i < daftarShowroom.size(); i++) {
+            ModelPesawat m = daftarShowroom.get(i);
+            opsi[i] = m.nama + " | " + m.bangku + " Bangku (" + m.kualitas + ") - " + formatRupiah.format(m.harga);
         }
+
         new AlertDialog.Builder(this)
-                .setTitle("Food Court Bandara (100 Menu)")
-                .setMessage("Pajak wajib: 10%\nTotal pajak Food Court: " + formatRupiah.format(pajakFoodCourtTerkumpul) +
-                        "\n\nContoh menu:\n" + contoh.toString())
-                .setPositiveButton("Simulasi Penumpang Makan/Minum", (d, w) -> prosesTransaksiFoodCourt(true))
+                .setTitle("Showroom Pesawat (Saat ini: " + namaPesawatAktif + ")")
+                .setItems(opsi, (dialog, which) -> {
+                    ModelPesawat dipilih = daftarShowroom.get(which);
+                    if (uang < dipilih.harga) {
+                        tampilToast("Saldo tidak cukup! Butuh " + formatRupiah.format(dipilih.harga));
+                        ucapkan("Saldo tidak cukup untuk membeli " + dipilih.nama);
+                        return;
+                    }
+                    uang -= dipilih.harga;
+                    namaPesawatAktif = dipilih.nama;
+                    kapasitasKursi = dipilih.bangku;
+                    kondisiPesawat = 100.0;
+                    bahanBakar = 100.0;
+                    simpanData();
+                    perbaruiUI();
+                    tambahLog("Membeli " + dipilih.nama + " (" + dipilih.bangku + " bangku, " + dipilih.kualitas + ").");
+                    ucapkan("Selamat, pesawat " + dipilih.nama + " dengan " + dipilih.bangku + " bangku telah dibeli.");
+                })
                 .setNegativeButton("Tutup", null)
                 .show();
     }
 
-    private void bukaDialogSuperMall() {
-        StringBuilder contoh = new StringBuilder();
-        for (int i = 0; i < 5; i++) {
-            ItemKomersial it = daftarSuperMall.get(i);
-            contoh.append("• ").append(it.nama).append(" (").append(formatRupiah.format(it.harga)).append(")\n");
+    // --- RUANGAN BANDARA (FOOD COURT 100 MENU & SUPER MALL 200 BARANG) ---
+
+    private void bukaDialogRuanganBandara() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Pajak Wajib Food Court (10%): ").append(formatRupiah.format(pajakFoodCourtTerkumpul)).append("\n");
+        sb.append("Pajak Wajib Super Mall (12%): ").append(formatRupiah.format(pajakSuperMallTerkumpul)).append("\n\n");
+        sb.append("--- Contoh Food Court (100 Menu) ---\n");
+        for (int i = 0; i < 3; i++) {
+            ItemKomersial it = daftarFoodCourt.get(i);
+            sb.append("• ").append(it.nama).append(" (").append(formatRupiah.format(it.harga)).append(")\n");
         }
+        sb.append("\n--- Contoh Super Mall (200 Barang) ---\n");
+        for (int i = 0; i < 3; i++) {
+            ItemKomersial it = daftarSuperMall.get(i);
+            sb.append("• ").append(it.nama).append(" (").append(formatRupiah.format(it.harga)).append(")\n");
+        }
+
         new AlertDialog.Builder(this)
-                .setTitle("Super Mall Bandara (200 Barang)")
-                .setMessage("Pajak wajib: 12%\nTotal pajak Super Mall: " + formatRupiah.format(pajakSuperMallTerkumpul) +
-                        "\n\nContoh barang:\n" + contoh.toString())
-                .setPositiveButton("Simulasi Penumpang Belanja", (d, w) -> prosesTransaksiSuperMall(true))
+                .setTitle("Ruangan Bandara: Food Court & Super Mall")
+                .setMessage(sb.toString())
+                .setPositiveButton("Simulasi Makan/Minum (Pajak 10%)", (d, w) -> prosesTransaksiFoodCourt(true))
+                .setNeutralButton("Simulasi Belanja (Pajak 12%)", (d, w) -> prosesTransaksiSuperMall(true))
                 .setNegativeButton("Tutup", null)
                 .show();
     }
@@ -401,8 +480,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         totalPajakTerkumpul += pajakWajib;
         simpanData();
 
-        String log = "Food Court: " + jumlahPembeli + " penumpang makan/minum. Pajak wajib 10%: " + formatRupiah.format(pajakWajib);
-        tambahLog(log);
+        tambahLog("Food Court: " + jumlahPembeli + " penumpang makan/minum. Pajak 10%: " + formatRupiah.format(pajakWajib));
         if (umumkanTts && !sedangTerbang) {
             ucapkan("Pajak wajib Food Court masuk " + formatRupiah.format(pajakWajib));
         }
@@ -422,8 +500,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         totalPajakTerkumpul += pajakWajib;
         simpanData();
 
-        String log = "Super Mall: " + jumlahPembeli + " penumpang berbelanja. Pajak wajib 12%: " + formatRupiah.format(pajakWajib);
-        tambahLog(log);
+        tambahLog("Super Mall: " + jumlahPembeli + " penumpang belanja. Pajak 12%: " + formatRupiah.format(pajakWajib));
         if (umumkanTts && !sedangTerbang) {
             ucapkan("Pajak wajib Super Mall masuk " + formatRupiah.format(pajakWajib));
         }
@@ -476,15 +553,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     uang += p.pajakBerhenti;
                     totalPajakTerkumpul += p.pajakBerhenti;
                     simpanData();
-                    String info = "Pesawat " + p.nomorPenerbangan + " dari " + p.kotaTerkait +
-                            " berhenti di bandara. Pajak: " + formatRupiah.format(p.pajakBerhenti);
-                    tambahLog(info);
+                    tambahLog("Pesawat " + p.nomorPenerbangan + " dari " + p.kotaTerkait +
+                            " berhenti di bandara. Pajak: " + formatRupiah.format(p.pajakBerhenti));
                     if (!sedangTerbang) {
                         ucapkan("Pesawat " + p.nomorPenerbangan + " dari " + p.kotaTerkait + " berhenti. Pajak masuk " + formatRupiah.format(p.pajakBerhenti));
                     }
                 } else {
-                    String info = "Pesawat " + p.nomorPenerbangan + " lepas landas menuju " + p.kotaTerkait + ".";
-                    tambahLog(info);
+                    tambahLog("Pesawat " + p.nomorPenerbangan + " lepas landas menuju " + p.kotaTerkait + ".");
                 }
             }
         }
@@ -768,7 +843,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private void togglePanelPengaturan() {
         boolean akanBuka = panelPengaturan.getVisibility() != LinearLayout.VISIBLE;
         panelPengaturan.setVisibility(akanBuka ? LinearLayout.VISIBLE : LinearLayout.GONE);
-        btnBukaPengaturan.setText(akanBuka ? "✖ Tutup Pengaturan" : "⚙️ PENGATURAN (Bandara & Suara TTS)");
+        btnBukaPengaturan.setText(akanBuka ? "✖ Tutup" : "⚙️ Pengaturan");
     }
 
     private void dialogGantiNamaBandara() {
@@ -816,7 +891,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private void boardingPenumpang() {
         if (sedangTerbang) return;
         indeksRuteAktif = indeksPilihanRute;
-        penumpangSaatIni = 45 + random.nextInt(kapasitasKursi - 44);
+        int minPenumpang = Math.min(45, kapasitasKursi);
+        penumpangSaatIni = minPenumpang + random.nextInt(Math.max(1, kapasitasKursi - minPenumpang + 1));
         sisaJarak = jarakRute[indeksRuteAktif];
         arahTarget = arahRute[indeksRuteAktif];
         adaMisi = true;
@@ -879,7 +955,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         hitungDetikTts = 0;
         resetSemuaKunci();
         panelPengaturan.setVisibility(LinearLayout.GONE);
-        btnBukaPengaturan.setText("⚙️ PENGATURAN (Bandara & Suara TTS)");
+        btnBukaPengaturan.setText("⚙️ Pengaturan");
         ketinggian = 1000;
         kecepatan = 350;
         tambahLog("LEPAS LANDAS dari " + bandaraSaatIni + "! Tujuan: " + namaTujuan[indeksRuteAktif] + ", arah " + arahTarget + "°.");
@@ -928,9 +1004,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         penumpangSaatIni = 0;
 
         simpanData();
-        String pesan = "PENDARATAN SEMPURNA di " + bandaraSaatIni + "! Bersih: " + formatRupiah.format(pendapatanBersih) +
-                " (Pajak berhenti: " + formatRupiah.format(pajakDipungut) + ")";
-        tambahLog(pesan);
+        tambahLog("PENDARATAN SEMPURNA di " + bandaraSaatIni + "! Bersih: " + formatRupiah.format(pendapatanBersih) +
+                " (Pajak berhenti: " + formatRupiah.format(pajakDipungut) + ")");
         ucapkan("Pendaratan berhasil di " + namaTujuanBersih(indeksRuteAktif) +
                 ". Pajak berhenti " + formatRupiah.format(pajakDipungut) +
                 ". Pendapatan bersih " + formatRupiah.format(pendapatanBersih));
@@ -1115,15 +1190,22 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     // --- UPDATE TAMPILAN ---
 
     private void perbaruiUI() {
+        if (tvTanggalPojok != null) {
+            tvTanggalPojok.setText("📅 " + formatHariTanggalSekarang());
+        }
         tvLabelBandara.setText("OPERASIONAL BANDARA (" + bandaraSaatIni + ")");
+        if (btnBoarding != null) {
+            btnBoarding.setText("Terima Penumpang (Maks " + kapasitasKursi + " Kursi)");
+        }
         tvStatus.setText(
                 "💰 Saldo: " + formatRupiah.format(uang) +
+                "\n✈️ Armada: " + namaPesawatAktif + " (" + kapasitasKursi + " Bangku)" +
                 "\n🧾 Pajak Total: " + formatRupiah.format(totalPajakTerkumpul) +
                 " (FC: " + formatRupiah.format(pajakFoodCourtTerkumpul) +
                 " | Mall: " + formatRupiah.format(pajakSuperMallTerkumpul) + ")" +
                 "\n📍 Posisi: " + (sedangTerbang ? "Di Udara" : bandaraSaatIni) +
                 "\n🏢 Bandara Anda: " + namaBandaraSendiri +
-                "\n💺 Kursi: " + penumpangSaatIni + " / " + kapasitasKursi + " (Kelas Menengah)" +
+                "\n💺 Kursi: " + penumpangSaatIni + " / " + kapasitasKursi +
                 "\n⛽ BBM: " + String.format(Locale.US, "%.1f", bahanBakar) + "%  |  🔧 Kondisi: " + String.format(Locale.US, "%.1f", kondisiPesawat) + "%"
         );
 
@@ -1187,6 +1269,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 .putLong("totalPajak", totalPajakTerkumpul)
                 .putLong("pajakFC", pajakFoodCourtTerkumpul)
                 .putLong("pajakMall", pajakSuperMallTerkumpul)
+                .putString("namaPesawatAktif", namaPesawatAktif)
+                .putInt("kapasitasKursi", kapasitasKursi)
                 .putFloat("bbm", (float) bahanBakar)
                 .putFloat("kondisi", (float) kondisiPesawat)
                 .putString("bandara", bandaraSaatIni)
@@ -1202,6 +1286,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         totalPajakTerkumpul = prefs.getLong("totalPajak", 0);
         pajakFoodCourtTerkumpul = prefs.getLong("pajakFC", 0);
         pajakSuperMallTerkumpul = prefs.getLong("pajakMall", 0);
+        namaPesawatAktif = prefs.getString("namaPesawatAktif", "ATR 72-600");
+        kapasitasKursi = prefs.getInt("kapasitasKursi", 72);
         bahanBakar = prefs.getFloat("bbm", 100.0f);
         kondisiPesawat = prefs.getFloat("kondisi", 100.0f);
         namaBandaraSendiri = prefs.getString("namaBandaraSendiri", "Juanda (Surabaya)");
