@@ -3,14 +3,14 @@ plugins {
 }
 
 android {
-    namespace 'com.pesawat3'
+    namespace 'com.aerlangga001'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.pesawat3"
+        applicationId "com.aerlangga001"
         minSdk 24
         targetSdk 34
-        versionCode 3
+        versionCode 1
         versionName "0.0.04"
     }
 

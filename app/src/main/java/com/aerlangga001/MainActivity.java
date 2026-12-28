@@ -1,4 +1,4 @@
-package com.pesawat3;
+package com.aerlangga001;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -20,6 +20,9 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -31,17 +34,20 @@ import java.util.Random;
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
 
     // UI Components
-    private TextView tvTanggalPojok, tvStatus, tvInstrumen, tvInfoMisi, tvLaluLintas, tvLog, tvLabelBandara;
+    private TextView tvJudul, tvLabelLog, tvTanggalPojok, tvStatus, tvInstrumen, tvInfoMisi, tvLaluLintas, tvLog, tvLabelBandara;
     private Button btnPilihRute, btnBoarding, btnTakeOff, btnLand, btnBeliBbm, btnServis;
-    private Button btnRuanganBandara, btnShowroom;
+    private Button btnRuanganBandara, btnShowroom, btnGarasi;
     private Button btnNaik, btnTurun, btnKiri, btnKanan, btnGas, btnRem;
     private Button btnBukaPengaturan, btnTtsToggle;
-    private LinearLayout panelTerbang, panelBandara, panelPengaturan;
+    private LinearLayout topBar, panelTerbang, panelBandara, panelPengaturan;
 
     // Audio / TTS
     private TextToSpeech tts;
     private boolean ttsAktif = true;
     private boolean ttsSiap = false;
+    private boolean ucapanPembukaTerucap = false;
+    private static final String TEKS_PEMBUKA_TTS =
+            "Selamat datang di game boing 001. Selamat bermain, semoga sukses. By Aerlangga 001.";
     private float ttsVolume = 1.0f; // 0.1f s/d 1.0f
     private float ttsSpeed = 1.0f;  // 0.5f s/d 2.2f
     private int hitungDetikTts = 0;
@@ -55,7 +61,33 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private static final long PAJAK_LANDING_PEMAIN = 500000;
     private static final double TARIF_PAJAK_FOOD_COURT = 0.10; // Wajib 10%
     private static final double TARIF_PAJAK_SUPER_MALL = 0.12; // Wajib 12%
+    private static final int KAPASITAS_GARASI = 10;
+
+    private static class ArmadaUnit {
+        String nama;
+        String model;
+        String kategori; // "Pesawat" atau "Helikopter"
+        int bangku;
+        String kualitas;
+        double bbm;
+        double kondisi;
+
+        ArmadaUnit(String nama, String model, String kategori, int bangku, String kualitas, double bbm, double kondisi) {
+            this.nama = nama;
+            this.model = model;
+            this.kategori = kategori;
+            this.bangku = bangku;
+            this.kualitas = kualitas;
+            this.bbm = bbm;
+            this.kondisi = kondisi;
+        }
+    }
+
+    private final List<ArmadaUnit> garasiArmada = new ArrayList<>();
+    private int indeksArmadaAktif = 0;
+
     private String namaPesawatAktif = "ATR 72-600";
+    private String kategoriAktif = "Pesawat";
     private int kapasitasKursi = 72;
     private int penumpangSaatIni = 0;
     private double bahanBakar = 100.0;
@@ -63,15 +95,17 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private String namaBandaraSendiri = "Juanda (Surabaya)";
     private String bandaraSaatIni = "Juanda (Surabaya)";
 
-    // Showroom Pesawat
+    // Showroom 50 Jenis Pesawat & Helikopter
     private static class ModelPesawat {
         final String nama;
+        final String kategori; // "Pesawat" atau "Helikopter"
         final int bangku;
         final long harga;
         final String kualitas;
 
-        ModelPesawat(String nama, int bangku, long harga, String kualitas) {
+        ModelPesawat(String nama, String kategori, int bangku, long harga, String kualitas) {
             this.nama = nama;
+            this.kategori = kategori;
             this.bangku = bangku;
             this.harga = harga;
             this.kualitas = kualitas;
@@ -178,8 +212,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("SimPesawatPrefs", Context.MODE_PRIVATE);
+        siapkanShowroom50Jenis();
         muatData();
-        siapkanShowroom();
+        sinkronkanArmadaAktifKeState();
         siapkanKatalogKomersial();
 
         tts = new TextToSpeech(this, this);
@@ -189,8 +224,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         perbaruiUI();
         siapkanGameLoop();
 
-        tambahLog("Selamat datang, Kapten! Bandara Anda: " + namaBandaraSendiri + ".");
-        ucapkan("Selamat datang Kapten di " + namaBandaraSendiri);
+        tambahLog("Selamat datang di game Boing 001! By Aerlangga.001");
+        ucapkanPembukaSekali();
     }
 
     @Override
@@ -200,18 +235,97 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
                 ttsSiap = true;
                 tts.setSpeechRate(ttsSpeed);
+                ucapkanPembukaSekali();
             }
         }
     }
 
-    private void siapkanShowroom() {
+    private void ucapkanPembukaSekali() {
+        if (!ucapanPembukaTerucap && ttsAktif && ttsSiap && tts != null) {
+            ucapanPembukaTerucap = true;
+            ucapkan(TEKS_PEMBUKA_TTS);
+        }
+    }
+
+    private String kualitasDariBangku(int bangku, String kategori) {
+        if ("Helikopter".equals(kategori)) {
+            if (bangku <= 6) return "Lincah (Ringan)";
+            if (bangku <= 16) return "Taktis (Menengah)";
+            return "VIP/Offshore (Berat)";
+        }
+        if (bangku <= 20) return "Eksklusif (Jet Pribadi)";
+        if (bangku <= 90) return "Menengah (Regional)";
+        if (bangku <= 200) return "Bagus (Komersial)";
+        if (bangku <= 340) return "Premium (Jarak Jauh)";
+        return "Flagship (Jumbo)";
+    }
+
+    private void siapkanShowroom50Jenis() {
         daftarShowroom.clear();
-        daftarShowroom.add(new ModelPesawat("ATR 72-600", 72, 12000000, "Menengah (Regional)"));
-        daftarShowroom.add(new ModelPesawat("Airbus A320neo", 180, 38000000, "Bagus (Komersial)"));
-        daftarShowroom.add(new ModelPesawat("Boeing 737 MAX 8", 189, 42000000, "Bagus (Komersial)"));
-        daftarShowroom.add(new ModelPesawat("Boeing 787-9 Dreamliner", 290, 95000000, "Premium (Jarak Jauh)"));
-        daftarShowroom.add(new ModelPesawat("Airbus A350-900", 325, 120000000, "Eksekutif (Ultra Long-Haul)"));
-        daftarShowroom.add(new ModelPesawat("Boeing 747-8", 410, 175000000, "Flagship (Kapasitas Jumbo)"));
+
+        Object[][] data50 = {
+                // 34 Jenis Pesawat
+                {"ATR 42-600", "Pesawat", 48, 8500000L},
+                {"ATR 72-600", "Pesawat", 72, 12000000L},
+                {"Embraer E175", "Pesawat", 88, 16500000L},
+                {"Embraer E195-E2", "Pesawat", 132, 24000000L},
+                {"Bombardier CRJ900", "Pesawat", 90, 15000000L},
+                {"De Havilland Dash 8 Q400", "Pesawat", 78, 13500000L},
+                {"Airbus A220-100", "Pesawat", 115, 22000000L},
+                {"Airbus A220-300", "Pesawat", 145, 27500000L},
+                {"Airbus A319neo", "Pesawat", 140, 31000000L},
+                {"Airbus A320neo", "Pesawat", 180, 38000000L},
+                {"Airbus A321XLR", "Pesawat", 220, 49000000L},
+                {"Boeing 737-800", "Pesawat", 189, 36000000L},
+                {"Boeing 737 MAX 8", "Pesawat", 189, 42000000L},
+                {"Boeing 737 MAX 10", "Pesawat", 230, 52000000L},
+                {"COMAC C919", "Pesawat", 168, 34000000L},
+                {"Airbus A330-300", "Pesawat", 295, 78000000L},
+                {"Airbus A330-900neo", "Pesawat", 300, 88000000L},
+                {"Boeing 767-300ER", "Pesawat", 260, 66000000L},
+                {"Boeing 777-200ER", "Pesawat", 314, 92000000L},
+                {"Boeing 777-300ER", "Pesawat", 396, 118000000L},
+                {"Boeing 777-9", "Pesawat", 426, 142000000L},
+                {"Boeing 787-8 Dreamliner", "Pesawat", 248, 82000000L},
+                {"Boeing 787-9 Dreamliner", "Pesawat", 290, 95000000L},
+                {"Boeing 787-10 Dreamliner", "Pesawat", 330, 110000000L},
+                {"Airbus A350-900", "Pesawat", 325, 120000000L},
+                {"Airbus A350-1000", "Pesawat", 380, 138000000L},
+                {"Boeing 747-8", "Pesawat", 410, 175000000L},
+                {"Airbus A380-800", "Pesawat", 545, 230000000L},
+                {"Gulfstream G650ER", "Pesawat", 18, 45000000L},
+                {"Bombardier Global 7500", "Pesawat", 19, 51000000L},
+                {"Cessna Citation Longitude", "Pesawat", 12, 19000000L},
+                {"Boeing 757-200", "Pesawat", 220, 47000000L},
+                {"Fokker 100", "Pesawat", 109, 14000000L},
+                {"Sukhoi Superjet 100", "Pesawat", 98, 15500000L},
+
+                // 16 Jenis Helikopter
+                {"Bell 505 Jet Ranger X", "Helikopter", 5, 5500000L},
+                {"Robinson R66", "Helikopter", 5, 4800000L},
+                {"Airbus H125", "Helikopter", 6, 7200000L},
+                {"Airbus H135", "Helikopter", 7, 9800000L},
+                {"Airbus H145", "Helikopter", 10, 14500000L},
+                {"AgustaWestland AW139", "Helikopter", 15, 23000000L},
+                {"AgustaWestland AW189", "Helikopter", 19, 32000000L},
+                {"Sikorsky S-76D", "Helikopter", 12, 21000000L},
+                {"Sikorsky S-92", "Helikopter", 19, 38000000L},
+                {"Bell 429", "Helikopter", 8, 12500000L},
+                {"Bell 525 Relentless", "Helikopter", 20, 41000000L},
+                {"Leonardo AW169", "Helikopter", 10, 16000000L},
+                {"Mi-171", "Helikopter", 26, 27000000L},
+                {"Chinook CH-47F", "Helikopter", 44, 58000000L},
+                {"NHIndustries NH90", "Helikopter", 20, 35000000L},
+                {"Eurocopter EC225 Super Puma", "Helikopter", 24, 44000000L}
+        };
+
+        for (Object[] row : data50) {
+            String nama = (String) row[0];
+            String kategori = (String) row[1];
+            int bangku = (Integer) row[2];
+            long harga = (Long) row[3];
+            daftarShowroom.add(new ModelPesawat(nama, kategori, bangku, harga, kualitasDariBangku(bangku, kategori)));
+        }
     }
 
     private void siapkanKatalogKomersial() {
@@ -263,7 +377,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         root.setPadding(32, 32, 32, 32);
 
         // Baris Atas: Kiri = Hari & Tanggal, Kanan = Pengaturan
-        LinearLayout topBar = buatBarisHorizontal();
+        topBar = buatBarisHorizontal();
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(0, 0, 0, 12);
 
@@ -290,9 +404,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         panelPengaturan.setVisibility(LinearLayout.GONE);
         root.addView(panelPengaturan);
 
-        TextView tvJudul = new TextView(this);
-        tvJudul.setText("✈️ SKYPILOT INDONESIA");
-        tvJudul.setTextSize(22);
+        tvJudul = new TextView(this);
+        tvJudul.setText("✈️ BOING 001 • BY AERLANGGA.001");
+        tvJudul.setTextSize(20);
         tvJudul.setTypeface(null, Typeface.BOLD);
         tvJudul.setTextColor(Color.parseColor("#38BDF8"));
         tvJudul.setGravity(Gravity.CENTER);
@@ -319,17 +433,21 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnBoarding.setOnClickListener(v -> boardingPenumpang());
         panelBandara.addView(btnBoarding);
 
-        LinearLayout rowKomersial = buatBarisHorizontal();
-        btnRuanganBandara = buatTombol("🏬 Ruangan Bandara (FC & Mall)", "#BE185D");
-        btnRuanganBandara.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        btnRuanganBandara.setOnClickListener(v -> bukaDialogRuanganBandara());
-
-        btnShowroom = buatTombol("🛫 Showroom Pesawat", "#0369A1");
+        LinearLayout rowArmada = buatBarisHorizontal();
+        btnShowroom = buatTombol("🛫 Showroom (50)", "#0369A1");
         btnShowroom.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         btnShowroom.setOnClickListener(v -> bukaDialogShowroom());
-        rowKomersial.addView(btnRuanganBandara);
-        rowKomersial.addView(btnShowroom);
-        panelBandara.addView(rowKomersial);
+
+        btnGarasi = buatTombol("🛖 Garasi (" + garasiArmada.size() + "/" + KAPASITAS_GARASI + ")", "#4338CA");
+        btnGarasi.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        btnGarasi.setOnClickListener(v -> bukaDialogGarasi());
+        rowArmada.addView(btnShowroom);
+        rowArmada.addView(btnGarasi);
+        panelBandara.addView(rowArmada);
+
+        btnRuanganBandara = buatTombol("🏬 Ruangan Bandara (Food Court & Super Mall)", "#BE185D");
+        btnRuanganBandara.setOnClickListener(v -> bukaDialogRuanganBandara());
+        panelBandara.addView(btnRuanganBandara);
 
         LinearLayout rowLayanan = buatBarisHorizontal();
         btnBeliBbm = buatTombol("Isi BBM (Full)", "#D97706");
@@ -401,7 +519,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         root.addView(panelTerbang);
 
-        root.addView(buatLabelSeksi("CATATAN PENERBANGAN (LOG)"));
+        tvLabelLog = buatLabelSeksi("CATATAN PENERBANGAN (LOG)");
+        root.addView(tvLabelLog);
         tvLog = buatKartuTeks(root, "#020617", "#94A3B8", 13);
         tvLog.setText("Menunggu perintah Kapten...\n");
 
@@ -409,33 +528,156 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         setContentView(scrollView);
     }
 
-    // --- SHOWROOM PESAWAT ---
+    // --- GARASI / HANGGAR (MAKS 10 ARMADA) ---
+
+    private void bukaDialogGarasi() {
+        if (garasiArmada.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Garasi Kosong")
+                    .setMessage("Semua armada Anda sudah hancur/meledak. Silakan beli pesawat atau helikopter baru di Showroom.")
+                    .setPositiveButton("Buka Showroom", (d, w) -> bukaDialogShowroom())
+                    .setNegativeButton("Tutup", null)
+                    .show();
+            return;
+        }
+
+        String[] opsi = new String[garasiArmada.size()];
+        for (int i = 0; i < garasiArmada.size(); i++) {
+            ArmadaUnit u = garasiArmada.get(i);
+            String aktif = (i == indeksArmadaAktif) ? "[AKTIF] " : "";
+            opsi[i] = aktif + u.nama + " (" + u.kategori + " • " + u.bangku + " bangku • BBM " +
+                    Math.round(u.bbm) + "% • Kondisi " + Math.round(u.kondisi) + "%)";
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Garasi Armada (" + garasiArmada.size() + "/" + KAPASITAS_GARASI + ")")
+                .setItems(opsi, (dialog, which) -> {
+                    simpanStateKeArmadaAktif();
+                    indeksArmadaAktif = which;
+                    sinkronkanArmadaAktifKeState();
+                    simpanData();
+                    perbaruiUI();
+                    ArmadaUnit aktif = garasiArmada.get(indeksArmadaAktif);
+                    tambahLog("Menggunakan " + aktif.nama + " dari garasi.");
+                    ucapkan("Menggunakan " + aktif.nama + " dengan " + aktif.bangku + " bangku.");
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
+    private void simpanStateKeArmadaAktif() {
+        if (garasiArmada.isEmpty()) return;
+        if (indeksArmadaAktif < 0 || indeksArmadaAktif >= garasiArmada.size()) indeksArmadaAktif = 0;
+        ArmadaUnit u = garasiArmada.get(indeksArmadaAktif);
+        u.nama = namaPesawatAktif;
+        u.kategori = kategoriAktif;
+        u.bangku = kapasitasKursi;
+        u.bbm = bahanBakar;
+        u.kondisi = kondisiPesawat;
+    }
+
+    private void sinkronkanArmadaAktifKeState() {
+        if (garasiArmada.isEmpty()) {
+            indeksArmadaAktif = -1;
+            namaPesawatAktif = "TIDAK ADA ARMADA";
+            kategoriAktif = "-";
+            kapasitasKursi = 0;
+            bahanBakar = 0.0;
+            kondisiPesawat = 0.0;
+            penumpangSaatIni = 0;
+            adaMisi = false;
+            return;
+        }
+        if (indeksArmadaAktif < 0 || indeksArmadaAktif >= garasiArmada.size()) indeksArmadaAktif = 0;
+        ArmadaUnit u = garasiArmada.get(indeksArmadaAktif);
+        namaPesawatAktif = u.nama;
+        kategoriAktif = u.kategori;
+        kapasitasKursi = u.bangku;
+        bahanBakar = u.bbm;
+        kondisiPesawat = u.kondisi;
+    }
+
+    private void tanganiArmadaMeledak() {
+        String namaHancur = namaPesawatAktif;
+        String kategoriHancur = kategoriAktif;
+
+        resetSemuaKunci();
+        sedangTerbang = false;
+        adaMisi = false;
+        adaRintangan = false;
+        sudahPeringatanRintangan = false;
+        ketinggian = 0;
+        kecepatan = 0;
+        penumpangSaatIni = 0;
+
+        if (indeksArmadaAktif >= 0 && indeksArmadaAktif < garasiArmada.size()) {
+            garasiArmada.remove(indeksArmadaAktif);
+        }
+
+        if (garasiArmada.isEmpty()) {
+            indeksArmadaAktif = -1;
+            sinkronkanArmadaAktifKeState();
+            simpanData();
+            perbaruiUI();
+            tambahLog("💥 LEDAKAN! " + kategoriHancur + " " + namaHancur + " hancur total & misi GAGAL! Garasi kosong, beli unit baru di Showroom.");
+            tampilToast("💥 " + kategoriHancur + " " + namaHancur + " meledak & menghilang!");
+            ucapkan("Misi gagal! " + kategoriHancur + " " + namaHancur + " meledak dan hancur. Garasi kosong, silakan beli unit baru di showroom.");
+        } else {
+            indeksArmadaAktif = 0;
+            sinkronkanArmadaAktifKeState();
+            simpanData();
+            perbaruiUI();
+            tambahLog("💥 LEDAKAN! " + kategoriHancur + " " + namaHancur + " hancur total & misi GAGAL! Beralih ke " + namaPesawatAktif + " di garasi.");
+            tampilToast("💥 " + namaHancur + " meledak! Unit lain tersedia di Garasi.");
+            ucapkan("Misi gagal! " + kategoriHancur + " " + namaHancur + " meledak dan menghilang. Silakan pilih atau beli unit di garasi.");
+        }
+    }
+
+    // --- SHOWROOM 50 JENIS PESAWAT & HELIKOPTER ---
 
     private void bukaDialogShowroom() {
         String[] opsi = new String[daftarShowroom.size()];
         for (int i = 0; i < daftarShowroom.size(); i++) {
             ModelPesawat m = daftarShowroom.get(i);
-            opsi[i] = m.nama + " | " + m.bangku + " Bangku (" + m.kualitas + ") - " + formatRupiah.format(m.harga);
+            opsi[i] = (i + 1) + ". [" + m.kategori + "] " + m.nama +
+                    " | " + m.bangku + " Bangku (" + m.kualitas + ") - " + formatRupiah.format(m.harga);
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("Showroom Pesawat (Saat ini: " + namaPesawatAktif + ")")
+                .setTitle("Showroom (50 Jenis) • Garasi: " + garasiArmada.size() + "/" + KAPASITAS_GARASI)
                 .setItems(opsi, (dialog, which) -> {
+                    if (garasiArmada.size() >= KAPASITAS_GARASI) {
+                        tampilToast("Garasi penuh (maksimal " + KAPASITAS_GARASI + " pesawat/helikopter)!");
+                        ucapkan("Garasi sudah penuh, maksimal 10 unit.");
+                        return;
+                    }
                     ModelPesawat dipilih = daftarShowroom.get(which);
                     if (uang < dipilih.harga) {
                         tampilToast("Saldo tidak cukup! Butuh " + formatRupiah.format(dipilih.harga));
                         ucapkan("Saldo tidak cukup untuk membeli " + dipilih.nama);
                         return;
                     }
+
+                    simpanStateKeArmadaAktif();
                     uang -= dipilih.harga;
-                    namaPesawatAktif = dipilih.nama;
-                    kapasitasKursi = dipilih.bangku;
-                    kondisiPesawat = 100.0;
-                    bahanBakar = 100.0;
+
+                    ArmadaUnit unitBaru = new ArmadaUnit(
+                            dipilih.nama,
+                            dipilih.nama,
+                            dipilih.kategori,
+                            dipilih.bangku,
+                            dipilih.kualitas,
+                            100.0,
+                            100.0
+                    );
+                    garasiArmada.add(unitBaru);
+                    indeksArmadaAktif = garasiArmada.size() - 1;
+                    sinkronkanArmadaAktifKeState();
+
                     simpanData();
                     perbaruiUI();
-                    tambahLog("Membeli " + dipilih.nama + " (" + dipilih.bangku + " bangku, " + dipilih.kualitas + ").");
-                    ucapkan("Selamat, pesawat " + dipilih.nama + " dengan " + dipilih.bangku + " bangku telah dibeli.");
+                    tambahLog("Membeli " + dipilih.kategori + " " + dipilih.nama + " (" + dipilih.bangku + " bangku). Tersimpan di garasi.");
+                    ucapkan("Selamat, " + dipilih.kategori + " " + dipilih.nama + " ditambahkan ke garasi.");
                 })
                 .setNegativeButton("Tutup", null)
                 .show();
@@ -715,6 +957,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         btnGantiBandara.setOnClickListener(v -> dialogGantiNamaBandara());
         panel.addView(btnGantiBandara);
 
+        panel.addView(buatLabelSeksi("NAMA PESAWAT / HELIKOPTER"));
+        Button btnGantiPesawat = buatTombol("Ganti Nama Pesawat", "#0D9488");
+        btnGantiPesawat.setOnClickListener(v -> dialogGantiNamaPesawat());
+        panel.addView(btnGantiPesawat);
+
         btnTtsToggle = buatTombol("Suara TTS: " + (ttsAktif ? "AKTIF" : "NONAKTIF"), "#334155");
         btnTtsToggle.setOnClickListener(v -> {
             ttsAktif = !ttsAktif;
@@ -833,8 +1080,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         });
 
         Button btnTesSuara = buatTombol("🎙️ Tes Suara TTS", "#2563EB");
-        btnTesSuara.setOnClickListener(v ->
-                ucapkan("Tes suara di " + namaBandaraSendiri + ", volume " + Math.round(ttsVolume * 100) + " persen, kecepatan " + String.format(Locale.US, "%.1f", ttsSpeed)));
+        btnTesSuara.setOnClickListener(v -> ucapkan(TEKS_PEMBUKA_TTS));
         panel.addView(btnTesSuara);
 
         return panel;
@@ -844,6 +1090,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         boolean akanBuka = panelPengaturan.getVisibility() != LinearLayout.VISIBLE;
         panelPengaturan.setVisibility(akanBuka ? LinearLayout.VISIBLE : LinearLayout.GONE);
         btnBukaPengaturan.setText(akanBuka ? "✖ Tutup" : "⚙️ Pengaturan");
+        perbaruiUI();
     }
 
     private void dialogGantiNamaBandara() {
@@ -876,6 +1123,37 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         builder.show();
     }
 
+    private void dialogGantiNamaPesawat() {
+        if (garasiArmada.isEmpty()) {
+            tampilToast("Tidak ada armada aktif di garasi.");
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Ganti Nama Pesawat");
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setText(namaPesawatAktif);
+        input.setSelection(input.getText().length());
+        builder.setView(input);
+
+        builder.setPositiveButton("Simpan", (dialog, which) -> {
+            String baru = input.getText().toString().trim();
+            if (!baru.isEmpty()) {
+                namaPesawatAktif = baru;
+                simpanStateKeArmadaAktif();
+                simpanData();
+                perbaruiUI();
+                tambahLog("Nama pesawat diubah menjadi: " + namaPesawatAktif);
+                ucapkan("Nama pesawat diubah menjadi " + namaPesawatAktif);
+            } else {
+                tampilToast("Nama pesawat tidak boleh kosong.");
+            }
+        });
+        builder.setNegativeButton("Batal", null);
+        builder.show();
+    }
+
     // --- LOGIKA BANDARA & MISI ---
 
     private void gantiPilihanRute() {
@@ -890,6 +1168,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private void boardingPenumpang() {
         if (sedangTerbang) return;
+        if (garasiArmada.isEmpty() || kapasitasKursi <= 0) {
+            tampilToast("Tidak ada pesawat/helikopter di garasi! Beli dulu di Showroom.");
+            ucapkan("Garasi kosong, silakan beli unit di showroom.");
+            return;
+        }
         indeksRuteAktif = indeksPilihanRute;
         int minPenumpang = Math.min(45, kapasitasKursi);
         penumpangSaatIni = minPenumpang + random.nextInt(Math.max(1, kapasitasKursi - minPenumpang + 1));
@@ -904,6 +1187,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void isiBahanBakar() {
+        if (garasiArmada.isEmpty()) {
+            tampilToast("Garasi kosong! Beli unit di Showroom.");
+            return;
+        }
         if (bahanBakar >= 100) {
             tampilToast("Tangki bahan bakar sudah penuh.");
             return;
@@ -915,6 +1202,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
         uang -= biaya;
         bahanBakar = 100.0;
+        simpanStateKeArmadaAktif();
         simpanData();
         tambahLog("BBM diisi penuh. Biaya: " + formatRupiah.format(biaya));
         ucapkan("Bahan bakar penuh.");
@@ -922,6 +1210,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void servisPesawat() {
+        if (garasiArmada.isEmpty()) {
+            tampilToast("Garasi kosong! Beli unit di Showroom.");
+            return;
+        }
         if (kondisiPesawat >= 100) {
             tampilToast("Kondisi pesawat sudah prima (100%).");
             return;
@@ -933,6 +1225,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
         uang -= biaya;
         kondisiPesawat = 100.0;
+        simpanStateKeArmadaAktif();
         simpanData();
         tambahLog("Pesawat selesai diservis. Biaya: " + formatRupiah.format(biaya));
         ucapkan("Pesawat selesai diservis dan siap terbang.");
@@ -940,6 +1233,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private void lepasLandas() {
+        if (garasiArmada.isEmpty()) {
+            tampilToast("Garasi kosong! Beli unit dulu di Showroom.");
+            ucapkan("Garasi kosong, silakan beli pesawat atau helikopter di showroom.");
+            return;
+        }
         if (!adaMisi) {
             tampilToast("Terima penumpang terlebih dahulu sebelum lepas landas!");
             ucapkan("Silakan terima penumpang terlebih dahulu.");
@@ -999,10 +1297,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         uang += pendapatanBersih;
         totalPajakTerkumpul += pajakDipungut;
-        kondisiPesawat = Math.max(10, kondisiPesawat - (jarakRute[indeksRuteAktif] / 200.0));
+        kondisiPesawat = Math.max(1.0, kondisiPesawat - (jarakRute[indeksRuteAktif] / 200.0));
         bandaraSaatIni = namaTujuan[indeksRuteAktif];
         penumpangSaatIni = 0;
 
+        simpanStateKeArmadaAktif();
         simpanData();
         tambahLog("PENDARATAN SEMPURNA di " + bandaraSaatIni + "! Bersih: " + formatRupiah.format(pendapatanBersih) +
                 " (Pajak berhenti: " + formatRupiah.format(pajakDipungut) + ")");
@@ -1059,10 +1358,19 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 tambahLog("Berhasil menghindar dari " + jenisRintangan + "!");
                 ucapkan("Berhasil menghindar dari " + jenisRintangan + ".");
             } else {
-                double kerusakan = jenisRintangan.equals("Burung") ? 8.0 : (jenisRintangan.equals("Helikopter") ? 14.0 : 18.0);
-                kondisiPesawat = Math.max(10, kondisiPesawat - kerusakan);
+                double kerusakan = jenisRintangan.equals("Burung") ? 20.0 : (jenisRintangan.equals("Helikopter") ? 35.0 : 45.0);
+                kondisiPesawat = Math.max(0.0, kondisiPesawat - kerusakan);
+                simpanStateKeArmadaAktif();
                 simpanData();
-                tambahLog("TABRAKAN dengan " + jenisRintangan + "! Kondisi -" + (int) kerusakan + "%.");
+                tambahLog("TABRAKAN dengan " + jenisRintangan + "! Kondisi -" + (int) kerusakan + "% (Sisa " + Math.round(kondisiPesawat) + "%).");
+
+                if (kondisiPesawat <= 0.0) {
+                    adaRintangan = false;
+                    sudahPeringatanRintangan = false;
+                    tanganiArmadaMeledak();
+                    return;
+                }
+
                 ucapkan("Bahaya! Menabrak " + jenisRintangan + ". Kondisi pesawat " + Math.round(kondisiPesawat) + " persen.");
             }
             adaRintangan = false;
@@ -1158,7 +1466,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     munculkanRintanganJikaPerlu();
                     prosesRintangan(jarakTempuhDetik);
 
-                    if (kunciLand) {
+                    if (sedangTerbang && kunciLand) {
                         cekDanMendarat();
                     }
 
@@ -1168,16 +1476,21 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                         panduanTtsOtomatis();
                     }
 
-                    if (bahanBakar <= 0) {
+                    if (sedangTerbang && bahanBakar <= 0) {
                         resetSemuaKunci();
                         sedangTerbang = false;
                         adaMisi = false;
                         adaRintangan = false;
                         ketinggian = 0;
                         kecepatan = 0;
-                        kondisiPesawat = Math.max(10, kondisiPesawat - 30);
-                        tambahLog("DARURAT: Bahan bakar habis! Pesawat melakukan pendaratan darurat.");
-                        ucapkan("Bahaya! Bahan bakar habis.");
+                        kondisiPesawat = Math.max(0.0, kondisiPesawat - 30.0);
+                        simpanStateKeArmadaAktif();
+                        if (kondisiPesawat <= 0.0) {
+                            tanganiArmadaMeledak();
+                        } else {
+                            tambahLog("DARURAT: Bahan bakar habis! Pesawat melakukan pendaratan darurat.");
+                            ucapkan("Bahaya! Bahan bakar habis.");
+                        }
                     }
                 }
                 perbaruiUI();
@@ -1197,9 +1510,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         if (btnBoarding != null) {
             btnBoarding.setText("Terima Penumpang (Maks " + kapasitasKursi + " Kursi)");
         }
+        if (btnGarasi != null) {
+            btnGarasi.setText("🛖 Garasi (" + garasiArmada.size() + "/" + KAPASITAS_GARASI + ")");
+        }
         tvStatus.setText(
                 "💰 Saldo: " + formatRupiah.format(uang) +
-                "\n✈️ Armada: " + namaPesawatAktif + " (" + kapasitasKursi + " Bangku)" +
+                "\n✈️ Armada: " + namaPesawatAktif + (garasiArmada.isEmpty() ? "" : " (" + kategoriAktif + " • " + kapasitasKursi + " Bangku)") +
+                "\n🛖 Garasi: " + garasiArmada.size() + " / " + KAPASITAS_GARASI + " Unit" +
                 "\n🧾 Pajak Total: " + formatRupiah.format(totalPajakTerkumpul) +
                 " (FC: " + formatRupiah.format(pajakFoodCourtTerkumpul) +
                 " | Mall: " + formatRupiah.format(pajakSuperMallTerkumpul) + ")" +
@@ -1252,8 +1569,40 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             }
         }
 
-        panelBandara.setVisibility(sedangTerbang ? LinearLayout.GONE : LinearLayout.VISIBLE);
-        panelTerbang.setVisibility(sedangTerbang ? LinearLayout.VISIBLE : LinearLayout.GONE);
+        boolean pengaturanTerbuka = panelPengaturan.getVisibility() == LinearLayout.VISIBLE;
+
+        if (sedangTerbang) {
+            topBar.setVisibility(LinearLayout.GONE);
+            panelPengaturan.setVisibility(LinearLayout.GONE);
+            tvJudul.setVisibility(LinearLayout.GONE);
+            tvStatus.setVisibility(LinearLayout.GONE);
+            tvInstrumen.setVisibility(LinearLayout.GONE);
+            tvInfoMisi.setVisibility(LinearLayout.GONE);
+            panelBandara.setVisibility(LinearLayout.GONE);
+            tvLabelLog.setVisibility(LinearLayout.GONE);
+            tvLog.setVisibility(LinearLayout.GONE);
+            panelTerbang.setVisibility(LinearLayout.VISIBLE);
+        } else if (pengaturanTerbuka) {
+            topBar.setVisibility(LinearLayout.VISIBLE);
+            tvJudul.setVisibility(LinearLayout.GONE);
+            tvStatus.setVisibility(LinearLayout.GONE);
+            tvInstrumen.setVisibility(LinearLayout.GONE);
+            tvInfoMisi.setVisibility(LinearLayout.GONE);
+            panelBandara.setVisibility(LinearLayout.GONE);
+            panelTerbang.setVisibility(LinearLayout.GONE);
+            tvLabelLog.setVisibility(LinearLayout.GONE);
+            tvLog.setVisibility(LinearLayout.GONE);
+        } else {
+            topBar.setVisibility(LinearLayout.VISIBLE);
+            tvJudul.setVisibility(LinearLayout.VISIBLE);
+            tvStatus.setVisibility(LinearLayout.VISIBLE);
+            tvInstrumen.setVisibility(LinearLayout.VISIBLE);
+            tvInfoMisi.setVisibility(LinearLayout.VISIBLE);
+            panelBandara.setVisibility(LinearLayout.VISIBLE);
+            tvLabelLog.setVisibility(LinearLayout.VISIBLE);
+            tvLog.setVisibility(LinearLayout.VISIBLE);
+            panelTerbang.setVisibility(LinearLayout.GONE);
+        }
     }
 
     private String konversiArahMataAngin(int derajat) {
@@ -1263,13 +1612,61 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     // --- PENYIMPANAN & UTILITAS ---
 
+    private String serialisasiGarasi() {
+        JSONArray arr = new JSONArray();
+        for (ArmadaUnit u : garasiArmada) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("nama", u.nama);
+                o.put("model", u.model);
+                o.put("kategori", u.kategori);
+                o.put("bangku", u.bangku);
+                o.put("kualitas", u.kualitas);
+                o.put("bbm", u.bbm);
+                o.put("kondisi", u.kondisi);
+                arr.put(o);
+            } catch (Exception ignored) {
+            }
+        }
+        return arr.toString();
+    }
+
+    private void muatGarasi(String jsonStr) {
+        garasiArmada.clear();
+        if (jsonStr != null) {
+            try {
+                JSONArray arr = new JSONArray(jsonStr);
+                for (int i = 0; i < arr.length() && i < KAPASITAS_GARASI; i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    garasiArmada.add(new ArmadaUnit(
+                            o.optString("nama", "ATR 72-600"),
+                            o.optString("model", "ATR 72-600"),
+                            o.optString("kategori", "Pesawat"),
+                            o.optInt("bangku", 72),
+                            o.optString("kualitas", "Menengah (Regional)"),
+                            o.optDouble("bbm", 100.0),
+                            o.optDouble("kondisi", 100.0)
+                    ));
+                }
+            } catch (Exception ignored) {
+            }
+        } else {
+            // Pemasangan awal pertama kali aplikasi dibuka
+            garasiArmada.add(new ArmadaUnit("ATR 72-600", "ATR 72-600", "Pesawat", 72, kualitasDariBangku(72, "Pesawat"), 100.0, 100.0));
+        }
+    }
+
     private void simpanData() {
+        simpanStateKeArmadaAktif();
         prefs.edit()
                 .putLong("uang", uang)
                 .putLong("totalPajak", totalPajakTerkumpul)
                 .putLong("pajakFC", pajakFoodCourtTerkumpul)
                 .putLong("pajakMall", pajakSuperMallTerkumpul)
+                .putString("garasiJson", serialisasiGarasi())
+                .putInt("indeksArmadaAktif", indeksArmadaAktif)
                 .putString("namaPesawatAktif", namaPesawatAktif)
+                .putString("kategoriAktif", kategoriAktif)
                 .putInt("kapasitasKursi", kapasitasKursi)
                 .putFloat("bbm", (float) bahanBakar)
                 .putFloat("kondisi", (float) kondisiPesawat)
@@ -1286,7 +1683,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         totalPajakTerkumpul = prefs.getLong("totalPajak", 0);
         pajakFoodCourtTerkumpul = prefs.getLong("pajakFC", 0);
         pajakSuperMallTerkumpul = prefs.getLong("pajakMall", 0);
+        muatGarasi(prefs.getString("garasiJson", null));
+        indeksArmadaAktif = prefs.getInt("indeksArmadaAktif", 0);
         namaPesawatAktif = prefs.getString("namaPesawatAktif", "ATR 72-600");
+        kategoriAktif = prefs.getString("kategoriAktif", "Pesawat");
         kapasitasKursi = prefs.getInt("kapasitasKursi", 72);
         bahanBakar = prefs.getFloat("bbm", 100.0f);
         kondisiPesawat = prefs.getFloat("kondisi", 100.0f);
