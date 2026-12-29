@@ -1,5 +1,3 @@
-# Game Pertanian Audio
-
-6
+# GamePertanianAudio
 
 Dibangun otomatis menggunakan Lucky APK Builder & GitHub Actions.
