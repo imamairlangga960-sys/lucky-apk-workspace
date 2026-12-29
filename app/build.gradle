@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.aerlangga001'
+    namespace 'com.imam.gamepertanian'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.aerlangga001"
+        applicationId "com.imam.gamepertanian"
         minSdk 24
         targetSdk 34
         versionCode 1
