@@ -38,11 +38,13 @@ public class MainActivity extends Activity {
     String nama = "Imam", istri = "";
     int hari = 1, tanggal = 1, musim = 0, tahun = 1, jam = 6, menit = 0;
     int uang = 1000000, stamina = 100, cuaca = 0, petak = 0;
-    int[] tanaman = new int[6];
-    int[] jenis = new int[6];
-    boolean[] disiram = new boolean[6];
-    int[] benih = new int[13];
-    int[] tasSayur = new int[13];
+    boolean diSawah = false;
+    int jumlahKebun = 6, jumlahSawah = 0;
+    int[] tanaman = new int[24];
+    int[] jenis = new int[24];
+    boolean[] disiram = new boolean[24];
+    int[] benih = new int[21];
+    int[] tasSayur = new int[21];
     int kotak = 0, nilaiKotak = 0;
     int telur = 0, susu = 0, wol = 0, ikan = 0, nilaiIkan = 0, jamur = 0;
     int kolamIkan = 0, kolamNilai = 0;
@@ -51,17 +53,32 @@ public class MainActivity extends Activity {
     boolean ibadahHariIni = false, rumahBesar = false, menikah = false, punyaBuluBiru = false;
     boolean kulkas = false, tvBesar = false, mejaMakan = false;
     boolean lemariBesar = false, kasurBesar = false, dapurBesar = false;
-    int ayam = 1, telurSarang = 1, pakanAyam = 10, hatiAyam = 0, tetasHari = -1;
+    boolean sudahMandi = false;
+    int ayam = 1, anakAyam = 0, telurSarang = 1, pakanAyam = 10, hatiAyam = 0, tetasHari = -1;
     boolean ayamMakan = false, ayamElus = false;
-    int sapi = 1, domba = 0, pakanTernak = 20, hatiSapi = 0, wolHari = 0;
-    boolean sapiMakan = false, sapiSikat = false, sudahPerah = false;
+    String[] namaAyam = new String[30];
+    String[] namaAnakAyam = new String[30];
+    int[] umurAnakAyam = new int[30];
+    int sapi = 1, domba = 0, pakanTernak = 20, hatiSapi = 0;
+    boolean sapiMakan = false, sapiSikat = false;
+    String[] namaSapi = new String[30];
+    String[] namaKambing = new String[30];
+    boolean[] sudahPerahSapi = new boolean[30];
+    int[] wolHariKambing = new int[30];
     int hariMenikah = -1;
+    boolean istriHamil = false, punyaBayi = false;
+    int hariMulaiHamil = -1, umurAnak = 0;
+    String namaBayi = "Bayi", jenisBayi = "";
 
     String[] namaTanaman = {"", "lobak", "tomat", "labu", "cabai", "wortel", "buncis",
-        "bawang putih", "bawang merah", "semangka", "melon", "mangga", "padi"};
-    int[] hargaBenih = {0, 50, 80, 100, 70, 60, 60, 90, 90, 150, 150, 200, 60};
-    int[] hargaJual = {0, 100, 150, 200, 180, 120, 130, 220, 220, 400, 400, 600, 180};
-    int[] musimTanaman = {0, 0, 1, 2, 1, 0, 0, 2, 2, 1, 1, 1, 0};
+        "bawang putih", "bawang merah", "semangka", "melon", "mangga", "padi",
+        "terong", "timun", "kacang panjang", "jagung", "singkong", "ubi jalar", "pepaya", "pisang"};
+    int[] hargaBenih = {0, 50, 80, 100, 70, 60, 60, 90, 90, 150, 150, 200, 60,
+        70, 60, 70, 80, 50, 60, 180, 180};
+    int[] hargaJual = {0, 100, 150, 200, 180, 120, 130, 220, 220, 400, 400, 600, 180,
+        140, 120, 150, 160, 110, 130, 450, 450};
+    int[] musimTanaman = {0, 0, 1, 2, 1, 0, 0, 2, 2, 1, 1, 1, 0,
+        1, 1, 0, 1, 2, 2, 1, 1};
 
     String[] alatNama = {"cangkul", "sabit", "kapak", "beliung tambang", "gembor penyiram", "pancingan"};
     String[] alatGuna = {"mencangkul lebih ringan", "panen lebih ringan", "tebang kayu dapat lebih banyak",
@@ -101,6 +118,18 @@ public class MainActivity extends Activity {
         int hasil = 0;
         for (int i = 0; i < b; i++) hasil += a;
         return hasil;
+    }
+
+    String namaHewan(String[] daftar, int i, String jenisHewan) {
+        if (daftar[i] == null || daftar[i].isEmpty()) return jenisHewan + " " + (i + 1);
+        return daftar[i];
+    }
+
+    String tahapAnak() {
+        if (umurAnak < 10) return "bayi";
+        if (umurAnak < 20) return "anak kecil";
+        if (umurAnak < 35) return "anak besar";
+        return "dewasa";
     }
 
     void bunyi(String namaFile) {
@@ -230,7 +259,7 @@ public class MainActivity extends Activity {
             ", volume efek " + volEfek + ", volume narator " + volTts +
             ", kecepatan narator " + kecepatanTts + ".",
             new Object[][]{
-                {"UBAH NAMA PEMAIN DAN GADIS", (Runnable) this::menuNama},
+                {"UBAH NAMA PEMAIN, GADIS, DAN BAYI", (Runnable) this::menuNama},
                 {"VOLUME BACKSOUND", (Runnable) () -> aturNilai("Volume backsound",
                     () -> volSuasana, v -> { volSuasana = v; terapkanVolume(); })},
                 {"VOLUME EFEK SUARA", (Runnable) () -> aturNilai("Volume efek suara",
@@ -295,12 +324,21 @@ public class MainActivity extends Activity {
                     namaGadis[idx] = v;
                 })});
         }
+        if (punyaBayi) {
+            item.add(new Object[]{("NAMA BAYI: " + namaBayi + ", " + jenisBayi + ", " + tahapAnak()).toUpperCase(),
+                (Runnable) () -> ubahNama("Nama bayi", namaBayi, v -> namaBayi = v)});
+        }
         item.add(new Object[]{"KEMBALI KE PENGATURAN", (Runnable) this::pengaturan});
-        menu("Pilih nama yang mau diubah. Nama pemain " + nama + ".",
+        menu("Pilih nama yang mau diubah. Nama pemain " + nama + "." +
+            (punyaBayi ? " Nama bayi " + namaBayi + "." : " Belum punya bayi."),
             item.toArray(new Object[0][]));
     }
 
     void ubahNama(String judul, String sekarang, Consumer<String> simpan) {
+        ubahNamaUmum(judul, sekarang, simpan, this::menuNama);
+    }
+
+    void ubahNamaUmum(String judul, String sekarang, Consumer<String> simpan, Runnable kembali) {
         EditText kotak = new EditText(this);
         kotak.setText(sekarang);
         kotak.setSelection(sekarang.length());
@@ -313,13 +351,13 @@ public class MainActivity extends Activity {
                 String baru = kotak.getText().toString().trim();
                 if (!baru.isEmpty()) {
                     simpan.accept(baru);
-                    simpanProfil();
+                    simpan();
                     bunyi("konfirmasi");
                 }
-                menuNama();
+                kembali.run();
                 bicara(judul + " sekarang " + (baru.isEmpty() ? sekarang : baru) + ".");
             })
-            .setNegativeButton("BATAL", (d, w) -> menuNama())
+            .setNegativeButton("BATAL", (d, w) -> kembali.run())
             .show();
         bicara(judul + ". Nama sekarang " + sekarang + ". Ketik nama baru.");
     }
@@ -328,6 +366,7 @@ public class MainActivity extends Activity {
         SharedPreferences.Editor e = getSharedPreferences("profil", MODE_PRIVATE).edit();
         e.putString("namaPemain", nama);
         for (int i = 0; i < 5; i++) e.putString("namaGadis" + i, namaGadis[i]);
+        e.putString("namaBayi", namaBayi);
         e.putInt("volSuasana", volSuasana);
         e.putInt("volEfek", volEfek);
         e.putInt("volTts", volTts);
@@ -340,6 +379,7 @@ public class MainActivity extends Activity {
         nama = sp.getString("namaPemain", nama);
         for (int i = 0; i < 5; i++)
             namaGadis[i] = sp.getString("namaGadis" + i, namaGadis[i]);
+        namaBayi = sp.getString("namaBayi", namaBayi);
         volSuasana = sp.getInt("volSuasana", 25);
         volEfek = sp.getInt("volEfek", 100);
         volTts = sp.getInt("volTts", 100);
@@ -356,7 +396,7 @@ public class MainActivity extends Activity {
                 {"MULAI BARU", (Runnable) this::mulaiBaru},
                 {"LANJUTKAN", (Runnable) this::muat},
                 {"CARA BERMAIN", (Runnable) () -> menu(
-                    "Cangkul, tanam sesuai musim, siram, panen, masukkan ke kotak atau jual ke Juragan, lalu tidur. Pengaturan nama dan suara ada di dalam rumah. Memancing menunggu 10 sampai 15 detik. Narator tidak mengulang kalimat yang sama dalam satu hari. Keluar dari game, semua suara langsung mati.",
+                    "Masuk perkebunan, di dalamnya pilih kebun atau sawah. Kebun untuk sayur mayur buah dan biji-bijian, sawah khusus padi, beli sawah dan kebun di Juragan. Hewan yang dibeli otomatis masuk kandang satu-satu dan bisa diberi nama. Anak ayam menetas di kandang dan tumbuh sendiri. Di rumah ada kamar mandi. Istri bisa memasak dan ngomong kalau bahan kurang. Bayi tumbuh jadi dewasa dan membantu di kebun.",
                     new Object[][]{{"KEMBALI", (Runnable) this::menuUtama}})},
                 {"KELUAR APLIKASI", (Runnable) this::tanyaKeluar}
             });
@@ -388,18 +428,27 @@ public class MainActivity extends Activity {
         ibadahHariIni = false; rumahBesar = false; menikah = false; punyaBuluBiru = false;
         kulkas = false; tvBesar = false; mejaMakan = false;
         lemariBesar = false; kasurBesar = false; dapurBesar = false;
-        tanaman = new int[6]; jenis = new int[6]; disiram = new boolean[6];
-        benih = new int[13]; benih[1] = 9; benih[12] = 6;
-        tasSayur = new int[13];
+        sudahMandi = false;
+        istriHamil = false; punyaBayi = false; hariMulaiHamil = -1; umurAnak = 0;
+        namaBayi = "Bayi"; jenisBayi = ""; hariMenikah = -1;
+        jumlahKebun = 6; jumlahSawah = 0; diSawah = false; petak = 0;
+        tanaman = new int[24]; jenis = new int[24]; disiram = new boolean[24];
+        benih = new int[21]; benih[1] = 9; benih[12] = 6;
+        tasSayur = new int[21];
         kotak = 0; nilaiKotak = 0;
         telur = 0; susu = 0; wol = 0; ikan = 0; jamur = 0; bunga = 0;
         kolamIkan = 0; kolamNilai = 0;
         kayu = 0; bijih = 0; masakan = 0;
         alatLevel = new int[]{1, 1, 1, 1, 1, 1};
-        ayam = 1; telurSarang = 1; pakanAyam = 10; hatiAyam = 0; tetasHari = -1;
+        ayam = 1; anakAyam = 0; telurSarang = 1; pakanAyam = 10; hatiAyam = 0; tetasHari = -1;
+        namaAyam = new String[30]; namaAyam[0] = "Ayam 1";
+        namaAnakAyam = new String[30]; umurAnakAyam = new int[30];
         sapi = 1; domba = 0; pakanTernak = 20; hatiSapi = 0;
+        namaSapi = new String[30]; namaSapi[0] = "Sapi 1";
+        namaKambing = new String[30];
+        sudahPerahSapi = new boolean[30]; wolHariKambing = new int[30];
         hatiGadis = new int[5];
-        menu("Baik, " + nama + ". Kamu mewarisi peternakan kakekmu. Modal awal kamu 1000000. Di desa ada Juragan yang punya banyak kebun dan sawah. Benih lobak 9 dan benih padi 6 sudah ada di tas.",
+        menu("Baik, " + nama + ". Kamu mewarisi perkebunan kakekmu. Modal awal kamu 1000000. Di kandang sudah ada Ayam 1 dan Sapi 1. Sawah khusus padi bisa dibeli di Juragan.",
             new Object[][]{{"MULAI HARI PERTAMA", (Runnable) () -> bangunPagi("")}});
     }
 
@@ -409,74 +458,187 @@ public class MainActivity extends Activity {
         bunyi("jinggel_pagi");
         suasana(cuaca == 1 || cuaca == 2 ? "hujan" : "amb_menu");
         String s = kabar + "Selamat pagi, " + nama + ". " + statusSingkat() + " Kamu ada di dalam rumah.";
-        if (menikah) s += " Istrimu " + istri + " menyapamu.";
+        if (menikah) s += " Istrimu " + istri + " berada di rumah dan menyapamu.";
+        if (istriHamil) s += " Kandungan " + istri + " sudah " + (hari - hariMulaiHamil) + " hari.";
+        if (punyaBayi) s += " Anakmu " + namaBayi + " ada di rumah, sekarang " + tahapAnak() + ", umur " + umurAnak + " hari.";
         if (tanggal == 8) s += " Hari ini Festival Desa di alun-alun.";
         if (cuaca == 2) s += " Badai besar, tidak bisa keluar rumah hari ini.";
         rumah(s);
     }
 
     String perabotRumah() {
-        String s = "Perabot rumah: kasur" + (kasurBesar ? " besar" : "") +
+        String s = "Di dalam rumah ada kamar tidur, dapur" + (dapurBesar ? " besar" : " kecil") +
+            ", kamar mandi, kasur" + (kasurBesar ? " besar" : "") +
             ", meja" + (mejaMakan ? " makan" : "") + ", TV" + (tvBesar ? " besar" : " kecil") +
-            ", lemari" + (lemariBesar ? " besar" : "") + ", dapur" + (dapurBesar ? " besar" : " kecil");
+            ", lemari" + (lemariBesar ? " besar" : "");
         if (kulkas) s += ", kulkas";
         return s + ".";
     }
 
     void rumah(String narasi) {
-        menu(narasi + " " + perabotRumah(), new Object[][]{
-            {"KELUAR RUMAH", (Runnable) () -> {
-                if (cuaca == 2) { rumah("Badai besar, tidak bisa keluar."); return; }
-                bunyi("buka_pintu");
-                halaman("Kamu membuka pintu dan keluar rumah. Anjingmu berlari mengelilingimu. Kamu ada di halaman.");
-            }},
-            {"PENGATURAN", (Runnable) this::pengaturan},
-            {"DAPUR, MEMASAK", (Runnable) this::memasak},
-            {"TV, RAMALAN CUACA", (Runnable) () -> {
-                if (!kerja(10, 0)) return;
-                String besok = musim == 3 ? "salju" : acak.nextInt(10) < 6 ? "cerah" : "hujan";
-                rumah("Kamu menonton TV. Ramalan cuaca besok: " + besok + ". " + waktu() + ".");
-            }},
-            {"LEMARI, LIHAT BARANG", (Runnable) this::lihatTas},
-            {"TAS, KELUARKAN BARANG", (Runnable) this::lihatTas},
-            {"STATUS", (Runnable) () -> rumah(statusSingkat())},
-            {"KASUR, TIDUR", (Runnable) this::tidur},
-            {"KELUAR APLIKASI", (Runnable) this::tanyaKeluar}
-        });
+        ArrayList<Object[]> item = new ArrayList<>();
+        item.add(new Object[]{"KELUAR RUMAH", (Runnable) () -> {
+            if (cuaca == 2) { rumah("Badai besar, tidak bisa keluar."); return; }
+            bunyi("buka_pintu");
+            halaman("Kamu membuka pintu dan keluar rumah. Anjingmu berlari mengelilingimu. Kamu ada di halaman.");
+        }});
+        if (menikah) item.add(new Object[]{("ISTRIKU " + istri).toUpperCase(), (Runnable) this::menuIstri});
+        if (punyaBayi) item.add(new Object[]{("ANAKKU " + namaBayi + ", " + tahapAnak()).toUpperCase(), (Runnable) this::menuAnak});
+        item.add(new Object[]{"KAMAR MANDI", (Runnable) this::kamarMandi});
+        item.add(new Object[]{"PENGATURAN", (Runnable) this::pengaturan});
+        item.add(new Object[]{"DAPUR, MEMASAK", (Runnable) this::memasak});
+        item.add(new Object[]{"TV, RAMALAN CUACA", (Runnable) () -> {
+            if (!kerja(10, 0)) return;
+            String besok = musim == 3 ? "salju" : acak.nextInt(10) < 6 ? "cerah" : "hujan";
+            rumah("Kamu menonton TV. Ramalan cuaca besok: " + besok + ". " + waktu() + ".");
+        }});
+        item.add(new Object[]{"LEMARI, LIHAT BARANG", (Runnable) this::lihatTas});
+        item.add(new Object[]{"TAS, KELUARKAN BARANG", (Runnable) this::lihatTas});
+        item.add(new Object[]{"STATUS", (Runnable) () -> rumah(statusSingkat())});
+        item.add(new Object[]{"KASUR, TIDUR", (Runnable) this::tidur});
+        item.add(new Object[]{"KELUAR APLIKASI", (Runnable) this::tanyaKeluar});
+        menu(narasi + " " + perabotRumah(), item.toArray(new Object[0][]));
+    }
+
+    void kamarMandi() {
+        menu("Kamu ada di kamar mandi. Ada bak air, gayung, sabun, sikat gigi, dan jamban. " +
+            (sudahMandi ? "Kamu sudah mandi hari ini, badanmu segar." : "Kamu belum mandi hari ini."),
+            new Object[][]{
+                {"MANDI", (Runnable) () -> {
+                    if (!kerja(20, 0)) return;
+                    bunyi("siram");
+                    if (!sudahMandi) {
+                        sudahMandi = true;
+                        stamina = Math.min(120, stamina + 10);
+                        rumah("Kamu mandi pakai gayung dan sabun. Badan segar dan wangi. Stamina sekarang " + stamina + ". " + waktu() + ".");
+                    } else rumah("Kamu mandi lagi, badan makin segar. " + waktu() + ".");
+                }},
+                {"CUCI MUKA DAN SIKAT GIGI", (Runnable) () -> {
+                    if (!kerja(10, 0)) return;
+                    bunyi("siram");
+                    kamarMandi();
+                    bicara("Kamu cuci muka dan sikat gigi. Mulut terasa bersih.");
+                }},
+                {"BUANG AIR", (Runnable) () -> {
+                    if (!kerja(10, 0)) return;
+                    kamarMandi();
+                    bicara("Kamu buang air di jamban, lalu menyiramnya sampai bersih.");
+                }},
+                {"KEMBALI KE DALAM RUMAH", (Runnable) () -> rumah("Kamu keluar kamar mandi, kembali ke dalam rumah.")}
+            });
+    }
+
+    void menuIstri() {
+        String status = istriHamil ? " Dia sedang hamil, kandungan sudah " + (hari - hariMulaiHamil) +
+            " hari, lahir dalam " + Math.max(0, 20 - (hari - hariMulaiHamil)) + " hari lagi." :
+            punyaBayi ? " Dia merawat " + namaBayi + " di rumah." : "";
+        menu("Istrimu " + istri + " berada di rumah bersamamu." + status,
+            new Object[][]{
+                {"BICARA DENGAN " + istri.toUpperCase(), (Runnable) () -> {
+                    menuIstri();
+                    bicara(istri + " berkata: Pagi, " + nama + ". Hati-hati kerja di kebun ya. " +
+                        (istriHamil ? "Perutku makin besar, doakan bayinya sehat." :
+                         punyaBayi ? namaBayi + " tadi sudah makan, sekarang main di rumah." :
+                         "Nanti aku masak untuk kita."));
+                }},
+                {"MINTA ISTRI MEMASAK", (Runnable) this::istriMemasak},
+                {"KEMBALI KE DALAM RUMAH", (Runnable) () -> rumah("Kamu ada di dalam rumah bersama " + istri + ".")}
+            });
+    }
+
+    void istriMemasak() {
+        if (!menikah) { rumah("Kamu belum punya istri."); return; }
+        if (telur > 0 && susu > 0) {
+            if (!kerja(10, 0)) return;
+            telur--; susu--; masakan++;
+            bunyi("konfirmasi");
+            rumah(istri + " memasak telur dan susu di dapur. Jadi 1 masakan. Masakan sekarang " + masakan + ".");
+        } else if (ikan > 0) {
+            if (!kerja(10, 0)) return;
+            ikan--; nilaiIkan = Math.max(0, nilaiIkan - 100); masakan++;
+            bunyi("konfirmasi");
+            rumah(istri + " memasak ikan bakar di dapur. Masakan sekarang " + masakan + ".");
+        } else if (jamur > 0) {
+            if (!kerja(10, 0)) return;
+            jamur--; masakan++;
+            bunyi("konfirmasi");
+            rumah(istri + " memasak tumis jamur di dapur. Masakan sekarang " + masakan + ".");
+        } else {
+            rumah(istri + " berkata: Bahan di dapur kurang, " + nama +
+                ". Telur " + telur + ", susu " + susu + ", ikan " + ikan + ", jamur " + jamur +
+                ". Tolong ambil telur dari kandang ayam, perah susu sapi, memancing, atau ambil jamur di hutan dulu ya.");
+        }
+    }
+
+    void menuAnak() {
+        String tahap = tahapAnak();
+        menu("Anakmu " + namaBayi + ", " + jenisBayi + ", sekarang " + tahap + ", umur " + umurAnak + " hari. Dia ada di rumah bersamamu" +
+            (menikah ? " dan " + istri : "") + ".",
+            new Object[][]{
+                {"BICARA DENGAN " + namaBayi.toUpperCase(), (Runnable) () -> {
+                    menuAnak();
+                    if (tahap.equals("bayi")) bicara(namaBayi + " tertawa dan mengoceh di gendonganmu.");
+                    else if (tahap.equals("anak kecil")) bicara(namaBayi + " berkata: Ayah, main yuk.");
+                    else if (tahap.equals("anak besar")) bicara(namaBayi + " berkata: Ayah, aku mau bantu di kebun.");
+                    else bicara(namaBayi + " berkata: Ayah, biar aku bantu menyiram kebun dan sawah hari ini.");
+                }},
+                {"GENDONG ATAU ELUS " + namaBayi.toUpperCase(), (Runnable) () -> {
+                    menuAnak();
+                    bicara("Kamu menggendong dan mengelus " + namaBayi + ". Dia senang sekali.");
+                }},
+                {"MINTA BANTU DI KEBUN", (Runnable) () -> {
+                    if (!tahap.equals("dewasa") && !tahap.equals("anak besar")) {
+                        menuAnak();
+                        bicara(namaBayi + " masih " + tahap + ", belum bisa bekerja membantu di kebun. Tunggu sampai anak besar atau dewasa.");
+                        return;
+                    }
+                    int disiramAnak = 0;
+                    for (int i = 0; i < 24; i++) {
+                        if (tanaman[i] >= 2 && tanaman[i] <= 4 && !disiram[i]) {
+                            disiram[i] = true; disiramAnak++;
+                        }
+                    }
+                    bunyi("siram");
+                    rumah(namaBayi + " bekerja membantu di kebun dan sawah, menyiram " + disiramAnak + " tanaman. Pekerjaanmu jadi ringan.");
+                }},
+                {"KEMBALI KE DALAM RUMAH", (Runnable) () -> rumah("Kamu ada di dalam rumah bersama keluarga.")}
+            });
     }
 
     void memasak() {
+        ArrayList<Object[]> item = new ArrayList<>();
+        if (menikah) item.add(new Object[]{("MINTA " + istri + " MEMASAK").toUpperCase(), (Runnable) this::istriMemasak});
+        item.add(new Object[]{"MASAK TELUR DAN SUSU", (Runnable) () -> {
+            if (telur > 0 && susu > 0 && kerja(30, 5)) {
+                telur--; susu--; masakan++; bunyi("konfirmasi");
+                rumah("Jadi 1 masakan. Masakan sekarang " + masakan + ".");
+            } else rumah("Butuh 1 telur dan 1 susu.");
+        }});
+        item.add(new Object[]{"MASAK IKAN BAKAR", (Runnable) () -> {
+            if (ikan > 0 && kerja(30, 5)) {
+                ikan--; nilaiIkan = Math.max(0, nilaiIkan - 100); masakan++; bunyi("konfirmasi");
+                rumah("Ikan bakar jadi. Masakan sekarang " + masakan + ".");
+            } else rumah("Tidak punya ikan. Memancing dulu, atau ambil dari kolam ikan.");
+        }});
+        item.add(new Object[]{"MASAK JAMUR", (Runnable) () -> {
+            if (jamur > 0 && kerja(30, 5)) {
+                jamur--; masakan++; bunyi("konfirmasi");
+                rumah("Tumis jamur jadi. Masakan sekarang " + masakan + ".");
+            } else rumah("Tidak punya jamur. Ambil di hutan.");
+        }});
+        item.add(new Object[]{"KEMBALI", (Runnable) () -> rumah("Kamu ada di dalam rumah.")});
         menu("Kamu ada di dapur" + (dapurBesar ? " besar" : " kecil") + ". Telur " + telur +
-            ", susu " + susu + ", ikan " + ikan + ", jamur " + jamur + ". Masakan jadi " + masakan + ".",
-            new Object[][]{
-                {"MASAK TELUR DAN SUSU", (Runnable) () -> {
-                    if (telur > 0 && susu > 0 && kerja(30, 5)) {
-                        telur--; susu--; masakan++; bunyi("konfirmasi");
-                        rumah("Jadi 1 masakan. Masakan sekarang " + masakan + ".");
-                    } else rumah("Butuh 1 telur dan 1 susu.");
-                }},
-                {"MASAK IKAN BAKAR", (Runnable) () -> {
-                    if (ikan > 0 && kerja(30, 5)) {
-                        ikan--; nilaiIkan = Math.max(0, nilaiIkan - 100); masakan++; bunyi("konfirmasi");
-                        rumah("Ikan bakar jadi. Masakan sekarang " + masakan + ".");
-                    } else rumah("Tidak punya ikan. Memancing dulu, atau ambil dari kolam ikan.");
-                }},
-                {"MASAK JAMUR", (Runnable) () -> {
-                    if (jamur > 0 && kerja(30, 5)) {
-                        jamur--; masakan++; bunyi("konfirmasi");
-                        rumah("Tumis jamur jadi. Masakan sekarang " + masakan + ".");
-                    } else rumah("Tidak punya jamur. Ambil di hutan.");
-                }},
-                {"KEMBALI", (Runnable) () -> rumah("Kamu ada di dalam rumah.")}
-            });
+            ", susu " + susu + ", ikan " + ikan + ", jamur " + jamur + ". Masakan jadi " + masakan + "." +
+            (menikah ? " Istrimu " + istri + " juga bisa memasak di sini." : ""),
+            item.toArray(new Object[0][]));
     }
 
     void lihatTas() {
         bunyi("buka_menu");
         StringBuilder sb = new StringBuilder("Isi tas. Benih: ");
-        for (int i = 1; i < 13; i++) sb.append(namaTanaman[i]).append(" ").append(benih[i]).append(", ");
+        for (int i = 1; i < 21; i++) sb.append(namaTanaman[i]).append(" ").append(benih[i]).append(", ");
         sb.append("Hasil panen: ");
-        for (int i = 1; i < 13; i++) sb.append(namaTanaman[i]).append(" ").append(tasSayur[i]).append(", ");
+        for (int i = 1; i < 21; i++) sb.append(namaTanaman[i]).append(" ").append(tasSayur[i]).append(", ");
         sb.append("Telur ").append(telur).append(", susu ").append(susu)
           .append(", wol ").append(wol).append(", ikan ").append(ikan)
           .append(" nilainya ").append(nilaiIkan)
@@ -509,7 +671,7 @@ public class MainActivity extends Activity {
         else if (apa.equals("ikan") && ikan > 0) { ikan--; nilaiIkan = Math.max(0, nilaiIkan - 100); tambah = 25; }
         else if (apa.equals("jamur") && jamur > 0) { jamur--; tambah = 10; }
         if (tambah == 0) { lihatTas(); bicara("Kamu tidak punya " + apa + " di tas."); return; }
-        stamina = Math.min(100, stamina + tambah);
+        stamina = Math.min(120, stamina + tambah);
         bunyi("pilih_item");
         menu("Kamu mengeluarkan " + apa + " dari tas dan memakannya. Stamina bertambah " + tambah + ", sekarang " + stamina + ".",
             new Object[][]{
@@ -522,17 +684,17 @@ public class MainActivity extends Activity {
     void halaman(String narasi) {
         suasana(cuaca == 1 || cuaca == 2 ? "hujan" : "amb_menu");
         menu(narasi, new Object[][]{
-            {"PERGI KE PERKEBUNAN", (Runnable) () -> lahan("Kamu ada di perkebunan. Ada 6 petak. " + isiPetak())},
+            {"PERGI KE PERKEBUNAN", (Runnable) () -> menuPerkebunan("Kamu sampai di perkebunan. Di sini ada kebun dan sawah jadi satu.")},
             {"KOLAM IKAN", (Runnable) () -> kolamMenu("Kamu ada di kolam ikan di samping rumah.")},
             {"KOTAK PENGIRIMAN", (Runnable) this::kotakMenu},
             {"TAS, KELUARKAN BARANG", (Runnable) this::lihatTas},
             {"PETERNAKAN AYAM", (Runnable) () -> {
                 bunyi("langkah_kaki_kekandang");
-                kandangAyam("Peternakan ayam. Ayam " + ayam + ", telur di sarang " + telurSarang + ", pakan " + pakanAyam + ".");
+                kandangAyam("Kamu masuk kandang ayam.");
             }},
-            {"PETERNAKAN SAPI", (Runnable) () -> {
+            {"PETERNAKAN SAPI DAN KAMBING", (Runnable) () -> {
                 bunyi("langkah_kaki_kekandang");
-                kandangSapi("Peternakan sapi. Sapi " + sapi + ", domba " + domba + ", pakan " + pakanTernak + ".");
+                kandangSapi("Kamu masuk kandang sapi dan kambing.");
             }},
             {"ELUS ANJING", (Runnable) () -> { bunyi("anjing"); halaman("Anjingmu senang, ekornya bergoyang."); }},
             {"NAIK KUDA KE DESA", (Runnable) () -> {
@@ -543,19 +705,41 @@ public class MainActivity extends Activity {
                 bunyi("langkah_kaki_masuk_rumah");
                 rumah("Kamu masuk rumah dan menutup pintu.");
             }},
-            {"STATUS", (Runnable) () -> halaman(statusSingkat())}
+            {"STATUS", (Runnable) () -> halaman(statusSingkat() + " Petak kebun " + jumlahKebun + ", petak sawah " + jumlahSawah + ", ayam " + ayam + ", anak ayam " + anakAyam + ", sapi " + sapi + ", kambing " + domba + ".")}
         });
+    }
+
+    void menuPerkebunan(String narasi) {
+        menu(narasi + " Kebunmu " + jumlahKebun + " petak untuk sayur mayur buah dan biji-bijian. Sawahmu " +
+            jumlahSawah + " petak khusus menanam padi.",
+            new Object[][]{
+                {"KEBUN", (Runnable) () -> {
+                    diSawah = false; petak = 0;
+                    lahan("Kamu ada di kebun sayur mayur buah dan biji-bijian. Ada " + jumlahKebun + " petak kebun. " + isiPetak());
+                }},
+                {"SAWAH", (Runnable) () -> {
+                    if (jumlahSawah == 0) {
+                        menuPerkebunan("Kamu belum punya sawah. Beli sawah di Juragan, sawah khusus menanam padi.");
+                        return;
+                    }
+                    diSawah = true; petak = 0;
+                    lahan("Kamu ada di sawahmu, khusus menanam padi. Ada " + jumlahSawah + " petak sawah. " + isiPetak());
+                }},
+                {"KEMBALI KE HALAMAN", (Runnable) () -> halaman("Kamu kembali ke halaman.")}
+            });
     }
 
     void kolamMenu(String narasi) {
         suasana(cuaca == 1 || cuaca == 2 ? "hujan" : "sungai");
         menu(narasi + " Kolam berisi " + kolamIkan + " ikan dari muatan 150, nilainya " + kolamNilai +
-            ". Ikan di tas " + ikan + ", nilainya " + nilaiIkan + ".",
+            ". Ikan di tas " + ikan + ", nilainya " + nilaiIkan + ". Ambil dan taruh bisa per biji.",
             new Object[][]{
-                {"TARUH SEMUA IKAN KE KOLAM", (Runnable) () -> taruhKolam(ikan)},
-                {"TARUH 10 IKAN KE KOLAM", (Runnable) () -> taruhKolam(10)},
-                {"AMBIL SEMUA IKAN DARI KOLAM", (Runnable) () -> ambilKolam(kolamIkan)},
+                {"AMBIL 1 IKAN DARI KOLAM", (Runnable) () -> ambilKolam(1)},
                 {"AMBIL 10 IKAN DARI KOLAM", (Runnable) () -> ambilKolam(10)},
+                {"AMBIL SEMUA IKAN DARI KOLAM", (Runnable) () -> ambilKolam(kolamIkan)},
+                {"TARUH 1 IKAN KE KOLAM", (Runnable) () -> taruhKolam(1)},
+                {"TARUH 10 IKAN KE KOLAM", (Runnable) () -> taruhKolam(10)},
+                {"TARUH SEMUA IKAN KE KOLAM", (Runnable) () -> taruhKolam(ikan)},
                 {"KEMBALI KE HALAMAN", (Runnable) () -> halaman("Kamu kembali ke halaman.")}
             });
     }
@@ -569,7 +753,7 @@ public class MainActivity extends Activity {
         ikan -= n; nilaiIkan -= nilai;
         kolamIkan += n; kolamNilai += nilai;
         bunyi("siram");
-        kolamMenu("Kamu menaruh " + n + " ikan ke kolam.");
+        kolamMenu("Kamu menaruh " + n + " ikan ke kolam. Pilih lagi.");
     }
 
     void ambilKolam(int mau) {
@@ -579,18 +763,18 @@ public class MainActivity extends Activity {
         kolamIkan -= n; kolamNilai -= nilai;
         ikan += n; nilaiIkan += nilai;
         bunyi("tarik_pancing");
-        kolamMenu("Kamu mengambil " + n + " ikan dari kolam, masuk tas.");
+        kolamMenu("Kamu mengambil " + n + " ikan dari kolam, masuk tas. Pilih lagi.");
     }
 
     int totalSayur() {
         int t = 0;
-        for (int i = 1; i < 13; i++) t += tasSayur[i];
+        for (int i = 1; i < 21; i++) t += tasSayur[i];
         return t;
     }
 
     int nilaiSayur() {
         int t = 0;
-        for (int i = 1; i < 13; i++) t += kali(tasSayur[i], hargaJual[i]);
+        for (int i = 1; i < 21; i++) t += kali(tasSayur[i], hargaJual[i]);
         return t;
     }
 
@@ -604,7 +788,7 @@ public class MainActivity extends Activity {
             new Object[][]{
                 {"MASUKKAN SEMUA", (Runnable) () -> {
                     kotak += total; nilaiKotak += nilaiSemua;
-                    tasSayur = new int[13];
+                    tasSayur = new int[21];
                     telur = 0; susu = 0; wol = 0;
                     ikan = 0; nilaiIkan = 0; jamur = 0; permata = 0; nilaiTambang = 0;
                     bunyi("mengonfirmasi");
@@ -622,79 +806,94 @@ public class MainActivity extends Activity {
                     int v = nilaiTambang; permata = 0; nilaiTambang = 0;
                     halaman("Hasil tambang masuk kotak, nilainya " + v + ".");
                 }},
-                {"MASUKKAN SAYUR BUAH DAN PADI SAJA", (Runnable) () -> {
+                {"MASUKKAN HASIL PANEN SAJA", (Runnable) () -> {
                     int n = totalSayur(), v = nilaiSayur();
                     kotak += n; nilaiKotak += v;
-                    tasSayur = new int[13];
+                    tasSayur = new int[21];
                     halaman(n + " hasil panen masuk kotak, nilainya " + v + ".");
                 }},
                 {"KEMBALI", (Runnable) () -> halaman("Kamu ada di halaman.")}
             });
     }
 
+    int petakAsli() {
+        return (diSawah ? 12 : 0) + petak;
+    }
+
+    int jumlahPetak() {
+        return diSawah ? jumlahSawah : jumlahKebun;
+    }
+
     String isiPetak() {
-        int t = tanaman[petak];
-        String s = "Petak " + (petak + 1) + ", ";
+        int a = petakAsli();
+        int t = tanaman[a];
+        String s = (diSawah ? "Sawah petak " : "Kebun petak ") + (petak + 1) + ", ";
         if (t == 0) s += "rumput kosong.";
         else if (t == 1) s += "tanah sudah dicangkul.";
-        else if (t == 2) s += "benih " + namaTanaman[jenis[petak]] + ".";
-        else if (t == 3) s += "tunas " + namaTanaman[jenis[petak]] + ".";
-        else if (t == 4) s += "daun " + namaTanaman[jenis[petak]] + ".";
-        else s += namaTanaman[jenis[petak]] + " siap panen.";
-        if (t >= 2 && t <= 4) s += (disiram[petak] || cuaca == 1) ? " Tanah basah." : " Belum disiram.";
+        else if (t == 2) s += "benih " + namaTanaman[jenis[a]] + ".";
+        else if (t == 3) s += "tunas " + namaTanaman[jenis[a]] + ".";
+        else if (t == 4) s += "daun " + namaTanaman[jenis[a]] + ".";
+        else s += namaTanaman[jenis[a]] + " siap panen.";
+        if (t >= 2 && t <= 4) s += (disiram[a] || cuaca == 1) ? " Tanah basah." : " Belum disiram.";
         return s;
     }
 
     void lahan(String narasi) {
         suasana(cuaca == 1 || cuaca == 2 ? "hujan" : "amb_menu");
+        int jumlah = jumlahPetak();
         menu(narasi, new Object[][]{
-            {"PETAK SEBELUMNYA", (Runnable) () -> { petak = (petak + 5) % 6; lahan(isiPetak()); }},
-            {"PETAK BERIKUTNYA", (Runnable) () -> { petak = (petak + 1) % 6; lahan(isiPetak()); }},
+            {"PETAK SEBELUMNYA", (Runnable) () -> { petak = (petak + jumlah - 1) % jumlah; lahan(isiPetak()); }},
+            {"PETAK BERIKUTNYA", (Runnable) () -> { petak = (petak + 1) % jumlah; lahan(isiPetak()); }},
             {"AKSI DI PETAK INI", (Runnable) this::aksiPetak},
             {"LIHAT SEMUA PETAK", (Runnable) () -> {
                 StringBuilder sb = new StringBuilder();
                 int lama = petak;
-                for (int i = 0; i < 6; i++) { petak = i; sb.append(isiPetak()).append(" "); }
+                for (int i = 0; i < jumlah; i++) { petak = i; sb.append(isiPetak()).append(" "); }
                 petak = lama;
                 lahan(sb.toString());
             }},
+            {"KEMBALI KE PERKEBUNAN", (Runnable) () -> menuPerkebunan("Kamu kembali ke perkebunan, pilih kebun atau sawah.")},
             {"KEMBALI KE HALAMAN", (Runnable) () -> halaman("Kamu kembali ke halaman.")}
         });
     }
 
     void aksiPetak() {
-        int t = tanaman[petak];
+        int a = petakAsli();
+        int t = tanaman[a];
         if (t == 0) {
             menu(isiPetak(), new Object[][]{
                 {"CANGKUL", (Runnable) () -> {
                     if (musim == 3) { lahan("Tanah tertutup salju."); return; }
                     if (kerja(10, Math.max(2, 5 - (alatLevel[0] - 1)))) {
-                        tanaman[petak] = 1; bunyi("mencangkul");
-                        lahan("Petak " + (petak + 1) + " dicangkul. " + waktu() + ".");
+                        tanaman[a] = 1; bunyi("mencangkul");
+                        lahan(isiPetak() + " " + waktu() + ".");
                     }
                 }},
                 {"KEMBALI", (Runnable) () -> lahan(isiPetak())}
             });
         } else if (t == 1) {
             ArrayList<Object[]> item = new ArrayList<>();
-            for (int i = 1; i < 13; i++) {
+            for (int i = 1; i < 21; i++) {
+                if (diSawah && i != 12) continue;
+                if (!diSawah && i == 12) continue;
                 final int j = i;
                 item.add(new Object[]{("TANAM " + namaTanaman[i] + ", BENIH " + benih[i] +
                     ", MUSIM " + namaMusim[musimTanaman[i]]).toUpperCase(),
                     (Runnable) () -> tanam(j)});
             }
             item.add(new Object[]{"KEMBALI", (Runnable) () -> lahan(isiPetak())});
-            menu(isiPetak() + " Sekarang musim " + namaMusim[musim] + ". Pilih benih yang mau ditanam.",
+            menu(isiPetak() + " Sekarang musim " + namaMusim[musim] + ". " +
+                (diSawah ? "Sawah khusus menanam padi." : "Perkebunan untuk sayur mayur buah dan biji-bijian."),
                 item.toArray(new Object[0][]));
         } else if (t == 5) {
             menu(isiPetak(), new Object[][]{
                 {"PANEN", (Runnable) () -> {
                     if (kerja(10, Math.max(1, 3 - (alatLevel[1] - 1)))) {
-                        tasSayur[jenis[petak]]++;
-                        String n = namaTanaman[jenis[petak]];
-                        tanaman[petak] = 1; jenis[petak] = 0; disiram[petak] = false;
+                        tasSayur[jenis[a]]++;
+                        String n = namaTanaman[jenis[a]];
+                        tanaman[a] = 1; jenis[a] = 0; disiram[a] = false;
                         bunyi("pilih_item");
-                        lahan("Panen " + n + " dari petak " + (petak + 1) + ", masuk tas.");
+                        lahan("Panen " + n + ", masuk tas. " + isiPetak());
                     }
                 }},
                 {"KEMBALI", (Runnable) () -> lahan(isiPetak())}
@@ -702,11 +901,11 @@ public class MainActivity extends Activity {
         } else {
             menu(isiPetak(), new Object[][]{
                 {"SIRAM", (Runnable) () -> {
-                    if (disiram[petak] || cuaca == 1) { lahan("Tanah sudah basah."); return; }
+                    if (disiram[a] || cuaca == 1) { lahan("Tanah sudah basah."); return; }
                     if (kerja(10, Math.max(1, 3 - (alatLevel[4] - 1)))) {
-                        disiram[petak] = true;
+                        disiram[a] = true;
                         bunyi("siram");
-                        lahan("Petak " + (petak + 1) + " disiram. " + waktu() + ".");
+                        lahan(isiPetak() + " " + waktu() + ".");
                     }
                 }},
                 {"KEMBALI", (Runnable) () -> lahan(isiPetak())}
@@ -715,6 +914,7 @@ public class MainActivity extends Activity {
     }
 
     void tanam(int j) {
+        int a = petakAsli();
         if (musim == 3) { lahan("Musim dingin, tidak bisa menanam."); return; }
         if (musimTanaman[j] != musim) {
             lahan(namaTanaman[j] + " cocoknya musim " + namaMusim[musimTanaman[j]] +
@@ -723,78 +923,194 @@ public class MainActivity extends Activity {
         if (benih[j] <= 0) { lahan("Benih " + namaTanaman[j] + " habis. Beli di Toko Benih atau di Juragan."); return; }
         if (kerja(10, 2)) {
             benih[j]--;
-            tanaman[petak] = 2; jenis[petak] = j;
+            tanaman[a] = 2; jenis[a] = j;
             bunyi("pilih_item");
-            lahan("Menanam " + namaTanaman[j] + " di petak " + (petak + 1) + ". Jangan lupa disiram.");
+            lahan("Menanam " + namaTanaman[j] + ". Jangan lupa disiram. " + isiPetak());
         }
     }
 
+    String daftarAyam() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Di dalam kandang ada ").append(ayam).append(" ayam dewasa: ");
+        for (int i = 0; i < ayam; i++) sb.append(namaHewan(namaAyam, i, "Ayam")).append(", ");
+        sb.append("dan ").append(anakAyam).append(" anak ayam: ");
+        for (int i = 0; i < anakAyam; i++)
+            sb.append(namaHewan(namaAnakAyam, i, "Anak Ayam")).append(" umur ").append(umurAnakAyam[i]).append(" hari, ");
+        sb.append("Telur di sarang ").append(telurSarang).append(", pakan ").append(pakanAyam).append(".");
+        return sb.toString();
+    }
+
     void kandangAyam(String narasi) {
-        menu(narasi, new Object[][]{
-            {"AMBIL TELUR", (Runnable) () -> {
-                if (telurSarang > 0 && kerja(10, 2)) {
-                    telur += telurSarang; int n = telurSarang; telurSarang = 0;
-                    bunyi("suara_ayam_saat_diberi_makan");
-                    kandangAyam("Mengambil " + n + " telur. Telur di tas " + telur + ".");
-                } else kandangAyam("Tidak ada telur.");
-            }},
-            {"BERI MAKAN AYAM", (Runnable) () -> {
-                if (ayamMakan) { kandangAyam("Ayam sudah makan."); return; }
-                if (pakanAyam < ayam) { kandangAyam("Pakan tidak cukup."); return; }
-                if (kerja(10, 3)) { pakanAyam -= ayam; ayamMakan = true;
-                    bunyi("suara_ayam_saat_diberi_makan");
-                    kandangAyam("Ayam makan senang. Pakan tersisa " + pakanAyam + "."); }
-            }},
-            {"ELUS AYAM", (Runnable) () -> {
-                if (!ayamElus && kerja(10, 1)) { ayamElus = true; hatiAyam++;
-                    bunyi("suara_ayam_sat_dielus");
-                    kandangAyam("Hati ayam " + hatiAyam + "."); }
-                else kandangAyam("Sudah dielus hari ini.");
-            }},
-            {"TETASKAN TELUR", (Runnable) () -> {
-                if (telur > 0 && tetasHari < 0) { telur--; tetasHari = 3; kandangAyam("Menetas dalam 3 hari."); }
-                else kandangAyam(tetasHari >= 0 ? "Menetas dalam " + tetasHari + " hari." : "Tidak punya telur.");
-            }},
-            {"KELUAR KANDANG", (Runnable) () -> {
-                bunyi("langkah_kaki_keluarkandang");
-                halaman("Kembali ke halaman.");
-            }}
-        });
+        ArrayList<Object[]> item = new ArrayList<>();
+        item.add(new Object[]{"AMBIL TELUR", (Runnable) () -> {
+            if (telurSarang > 0 && kerja(10, 2)) {
+                telur += telurSarang; int n = telurSarang; telurSarang = 0;
+                bunyi("suara_ayam_saat_diberi_makan");
+                kandangAyam("Mengambil " + n + " telur. Telur di tas " + telur + ".");
+            } else kandangAyam("Tidak ada telur di sarang.");
+        }});
+        item.add(new Object[]{"BERI MAKAN SEMUA AYAM DAN ANAK AYAM", (Runnable) () -> {
+            int semua = ayam + anakAyam;
+            if (ayamMakan) { kandangAyam("Ayam dan anak ayam sudah makan hari ini."); return; }
+            if (pakanAyam < semua) { kandangAyam("Pakan tidak cukup untuk " + semua + " ekor."); return; }
+            if (kerja(10, 3)) { pakanAyam -= semua; ayamMakan = true;
+                bunyi("suara_ayam_saat_diberi_makan");
+                kandangAyam("Semua ayam dan anak ayam makan senang. Pakan tersisa " + pakanAyam + "."); }
+        }});
+        for (int i = 0; i < ayam; i++) {
+            final int idx = i;
+            item.add(new Object[]{("AYAM " + (i + 1) + ": " + namaHewan(namaAyam, i, "Ayam")).toUpperCase(),
+                (Runnable) () -> detailAyam(idx)});
+        }
+        for (int i = 0; i < anakAyam; i++) {
+            final int idx = i;
+            item.add(new Object[]{("ANAK AYAM " + (i + 1) + ": " + namaHewan(namaAnakAyam, i, "Anak Ayam") +
+                ", UMUR " + umurAnakAyam[i] + " HARI").toUpperCase(),
+                (Runnable) () -> detailAnakAyam(idx)});
+        }
+        item.add(new Object[]{"TETASKAN TELUR", (Runnable) () -> {
+            if (telur > 0 && tetasHari < 0) { telur--; tetasHari = 3;
+                kandangAyam("Telur dierami di kandang. Dalam 3 hari menetas jadi anak ayam di kandang ini."); }
+            else kandangAyam(tetasHari >= 0 ? "Telur sedang dierami, menetas dalam " + tetasHari + " hari." : "Tidak punya telur untuk ditetaskan.");
+        }});
+        item.add(new Object[]{"KELUAR KANDANG", (Runnable) () -> {
+            bunyi("langkah_kaki_keluarkandang");
+            halaman("Kembali ke halaman.");
+        }});
+        menu(narasi + " " + daftarAyam(), item.toArray(new Object[0][]));
+    }
+
+    void detailAyam(int i) {
+        String nm = namaHewan(namaAyam, i, "Ayam");
+        bunyi("suara_ayam_sat_dielus");
+        menu("Ini Ayam " + (i + 1) + ", namanya " + nm + ". Dia ada di dalam kandang bersamamu.",
+            new Object[][]{
+                {"BERI NAMA AYAM INI", (Runnable) () -> ubahNamaUmum("Nama Ayam " + (i + 1), nm,
+                    v -> namaAyam[i] = v, () -> detailAyam(i))},
+                {"ELUS " + nm.toUpperCase(), (Runnable) () -> {
+                    if (!ayamElus && kerja(10, 1)) { ayamElus = true; hatiAyam++;
+                        bunyi("suara_ayam_sat_dielus");
+                        detailAyam(i);
+                        bicara(nm + " senang dielus. Hati ayam " + hatiAyam + ".");
+                    } else { detailAyam(i); bicara("Sudah mengelus ayam hari ini."); }
+                }},
+                {"KEMBALI KE KANDANG AYAM", (Runnable) () -> kandangAyam("Kamu kembali melihat semua ayam di kandang.")}
+            });
+    }
+
+    void detailAnakAyam(int i) {
+        String nm = namaHewan(namaAnakAyam, i, "Anak Ayam");
+        bunyi("bayiayam");
+        menu("Ini Anak Ayam " + (i + 1) + ", namanya " + nm + ", umur " + umurAnakAyam[i] +
+            " hari. Dia ada di dalam kandang dan tumbuh sendiri, umur 5 hari jadi ayam dewasa.",
+            new Object[][]{
+                {"BERI NAMA ANAK AYAM INI", (Runnable) () -> ubahNamaUmum("Nama Anak Ayam " + (i + 1), nm,
+                    v -> namaAnakAyam[i] = v, () -> detailAnakAyam(i))},
+                {"ELUS " + nm.toUpperCase(), (Runnable) () -> {
+                    bunyi("bayiayam");
+                    detailAnakAyam(i);
+                    bicara(nm + " mencicit senang dielus.");
+                }},
+                {"KEMBALI KE KANDANG AYAM", (Runnable) () -> kandangAyam("Kamu kembali melihat semua ayam di kandang.")}
+            });
+    }
+
+    String daftarSapiKambing() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Di dalam kandang ada ").append(sapi).append(" sapi: ");
+        for (int i = 0; i < sapi; i++) sb.append(namaHewan(namaSapi, i, "Sapi")).append(", ");
+        sb.append("dan ").append(domba).append(" kambing: ");
+        for (int i = 0; i < domba; i++) sb.append(namaHewan(namaKambing, i, "Kambing")).append(", ");
+        sb.append("Pakan ternak ").append(pakanTernak).append(".");
+        return sb.toString();
     }
 
     void kandangSapi(String narasi) {
-        menu(narasi, new Object[][]{
-            {"BERI MAKAN SAPI", (Runnable) () -> {
-                if (sapiMakan) { kandangSapi("Sapi sudah makan."); return; }
-                if (pakanTernak < sapi + domba) { kandangSapi("Pakan tidak cukup."); return; }
-                if (kerja(20, 5)) { pakanTernak -= (sapi + domba); sapiMakan = true;
-                    bunyi("suara_sapi_diberimakan");
-                    kandangSapi("Makan senang. Pakan tersisa " + pakanTernak + "."); }
-            }},
-            {"PERAH SUSU", (Runnable) () -> {
-                if (sudahPerah) { kandangSapi("Sudah diperah."); return; }
-                if (!sapiMakan) { kandangSapi("Beri makan dulu."); return; }
-                if (kerja(20, 5)) { sudahPerah = true; susu += sapi;
-                    bunyi("suara_sapi_diberimakan");
-                    kandangSapi("Dapat " + sapi + " susu. Susu di tas " + susu + "."); }
-            }},
-            {"SIKAT SAPI", (Runnable) () -> {
-                if (!sapiSikat && kerja(10, 2)) { sapiSikat = true; hatiSapi++;
-                    bunyi("suara_sapi_saat_disikat");
-                    kandangSapi("Hati sapi " + hatiSapi + "."); }
-                else kandangSapi("Sudah disikat.");
-            }},
-            {"GUNTING WOL", (Runnable) () -> {
-                if (domba == 0) { kandangSapi("Belum punya domba."); return; }
-                if (wolHari > 0) { kandangSapi("Wol tumbuh dalam " + wolHari + " hari."); return; }
-                if (kerja(20, 5)) { wol += domba; wolHari = 7; bunyi("kambingkecil");
-                    kandangSapi("Wol di tas " + wol + "."); }
-            }},
-            {"KELUAR KANDANG", (Runnable) () -> {
-                bunyi("langkah_kaki_keluarkandang");
-                halaman("Kembali ke halaman.");
-            }}
-        });
+        ArrayList<Object[]> item = new ArrayList<>();
+        item.add(new Object[]{"BERI MAKAN SEMUA SAPI DAN KAMBING", (Runnable) () -> {
+            if (sapiMakan) { kandangSapi("Sapi dan kambing sudah makan hari ini."); return; }
+            if (pakanTernak < sapi + domba) { kandangSapi("Pakan tidak cukup."); return; }
+            if (kerja(20, 5)) { pakanTernak -= (sapi + domba); sapiMakan = true;
+                bunyi("suara_sapi_diberimakan");
+                kandangSapi("Semua sapi dan kambing makan senang. Pakan tersisa " + pakanTernak + "."); }
+        }});
+        for (int i = 0; i < sapi; i++) {
+            final int idx = i;
+            item.add(new Object[]{("SAPI " + (i + 1) + ": " + namaHewan(namaSapi, i, "Sapi")).toUpperCase(),
+                (Runnable) () -> detailSapi(idx)});
+        }
+        for (int i = 0; i < domba; i++) {
+            final int idx = i;
+            item.add(new Object[]{("KAMBING " + (i + 1) + ": " + namaHewan(namaKambing, i, "Kambing")).toUpperCase(),
+                (Runnable) () -> detailKambing(idx)});
+        }
+        item.add(new Object[]{"KELUAR KANDANG", (Runnable) () -> {
+            bunyi("langkah_kaki_keluarkandang");
+            halaman("Kembali ke halaman.");
+        }});
+        menu(narasi + " " + daftarSapiKambing(), item.toArray(new Object[0][]));
+    }
+
+    void detailSapi(int i) {
+        String nm = namaHewan(namaSapi, i, "Sapi");
+        menu("Ini Sapi " + (i + 1) + ", namanya " + nm + ". Dia ada di dalam kandang bersamamu." +
+            (sudahPerahSapi[i] ? " Sudah diperah hari ini." : " Belum diperah hari ini."),
+            new Object[][]{
+                {"BERI NAMA SAPI INI", (Runnable) () -> ubahNamaUmum("Nama Sapi " + (i + 1), nm,
+                    v -> namaSapi[i] = v, () -> detailSapi(i))},
+                {"PERAH SUSU " + nm.toUpperCase(), (Runnable) () -> {
+                    if (sudahPerahSapi[i]) { detailSapi(i); bicara(nm + " sudah diperah hari ini."); return; }
+                    if (!sapiMakan) { detailSapi(i); bicara("Beri makan semua sapi dan kambing dulu."); return; }
+                    if (kerja(20, 5)) { sudahPerahSapi[i] = true; susu++;
+                        bunyi("suara_sapi_diberimakan");
+                        detailSapi(i);
+                        bicara("Memerah " + nm + ", dapat 1 susu. Susu di tas " + susu + ".");
+                    }
+                }},
+                {"SIKAT " + nm.toUpperCase(), (Runnable) () -> {
+                    if (!sapiSikat && kerja(10, 2)) { sapiSikat = true; hatiSapi++;
+                        bunyi("suara_sapi_saat_disikat");
+                        detailSapi(i);
+                        bicara(nm + " senang disikat. Hati sapi " + hatiSapi + ".");
+                    } else { detailSapi(i); bicara("Sudah menyikat sapi hari ini."); }
+                }},
+                {"KEMBALI KE KANDANG SAPI DAN KAMBING", (Runnable) () -> kandangSapi("Kamu kembali melihat semua sapi dan kambing di kandang.")}
+            });
+    }
+
+    void detailKambing(int i) {
+        String nm = namaHewan(namaKambing, i, "Kambing");
+        bunyi("kambingkecil");
+        menu("Ini Kambing " + (i + 1) + ", namanya " + nm + ". Dia ada di dalam kandang bersamamu." +
+            (wolHariKambing[i] > 0 ? " Wolnya tumbuh lagi dalam " + wolHariKambing[i] + " hari." : " Wolnya siap digunting."),
+            new Object[][]{
+                {"BERI NAMA KAMBING INI", (Runnable) () -> ubahNamaUmum("Nama Kambing " + (i + 1), nm,
+                    v -> namaKambing[i] = v, () -> detailKambing(i))},
+                {"BERI MAKAN " + nm.toUpperCase(), (Runnable) () -> {
+                    if (sapiMakan) { detailKambing(i); bicara(nm + " sudah makan bersama sapi dan kambing lain."); return; }
+                    if (pakanTernak < 1) { detailKambing(i); bicara("Pakan ternak habis."); return; }
+                    if (kerja(10, 2)) { pakanTernak--;
+                        bunyi("kambingkecil");
+                        detailKambing(i);
+                        bicara(nm + " makan senang. Pakan tersisa " + pakanTernak + ".");
+                    }
+                }},
+                {"GUNTING WOL " + nm.toUpperCase(), (Runnable) () -> {
+                    if (wolHariKambing[i] > 0) { detailKambing(i);
+                        bicara("Wol " + nm + " tumbuh lagi dalam " + wolHariKambing[i] + " hari."); return; }
+                    if (kerja(20, 5)) { wol++; wolHariKambing[i] = 7;
+                        bunyi("kambingkecil");
+                        detailKambing(i);
+                        bicara("Menggunting wol " + nm + ". Wol di tas " + wol + ".");
+                    }
+                }},
+                {"ELUS " + nm.toUpperCase(), (Runnable) () -> {
+                    bunyi("kambingkecil");
+                    detailKambing(i);
+                    bicara(nm + " mengembik senang dielus.");
+                }},
+                {"KEMBALI KE KANDANG SAPI DAN KAMBING", (Runnable) () -> kandangSapi("Kamu kembali melihat semua sapi dan kambing di kandang.")}
+            });
     }
 
     void persimpangan() {
@@ -923,7 +1239,7 @@ public class MainActivity extends Activity {
             ? "Ikan air asin: teri, selar, kembung, layur, tongkol, baronang, bawal, kuwe, kakap merah, tenggiri, kerapu, cakalang, tuna besar."
             : "Ikan air tawar: sepat, betok, tawes, mujair, nila, mas, lele, gabus, patin, baung, gurame, jelawat, belida, toman besar.";
         menu("Kamu ada di " + tempat + ". " + isi + " Umpan " + umpan + ", ikan di tas " + ikan +
-            ", ikan di kolam " + kolamIkan + " dari 150. Sekali memancing menunggu 10 sampai 15 detik.",
+            ", ikan di kolam " + kolamIkan + " dari 150. Sekali memancing menunggu 10 sampai 15 detik. Pilih.",
             new Object[][]{
                 {"MEMANCING PAKAI UMPAN", (Runnable) () -> lemparPancing(tempat, true)},
                 {"MEMANCING TANPA UMPAN", (Runnable) () -> lemparPancing(tempat, false)},
@@ -933,11 +1249,8 @@ public class MainActivity extends Activity {
 
     void lemparPancing(String tempat, boolean pakaiUmpan) {
         if (pakaiUmpan && umpan <= 0) {
-            menu("Umpan habis. Beli di Toko Benih.",
-                new Object[][]{
-                    {"TANPA UMPAN", (Runnable) () -> lemparPancing(tempat, false)},
-                    {"KEMBALI", (Runnable) this::persimpangan}
-                });
+            memancing(tempat);
+            bicara("Umpan habis. Beli di Toko Benih. Pilih memancing tanpa umpan, atau kembali.");
             return;
         }
         if (!kerja(30, 3)) return;
@@ -966,19 +1279,13 @@ public class MainActivity extends Activity {
             int harga = Integer.parseInt(daftar[indeks][1]);
             ikan++; nilaiIkan += harga;
             bunyi("tarik_pancing");
-            menu("Kail bergerak! Dapat " + daftar[indeks][0] + ", harganya " + harga +
+            memancing(tempat);
+            bicara("Kail bergerak! Dapat " + daftar[indeks][0] + ", harganya " + harga +
                 (indeks >= daftar.length - 3 ? ". Wah, ikan langka!" : ".") +
-                " Ikan di tas " + ikan + ", nilai " + nilaiIkan + ". Umpan " + umpan + ".",
-                new Object[][]{
-                    {"MEMANCING LAGI", (Runnable) () -> memancing(tempat)},
-                    {"KEMBALI", (Runnable) this::persimpangan}
-                });
+                " Ikan di tas " + ikan + ", nilai " + nilaiIkan + ". Umpan " + umpan + ". Pilih lagi.");
         } else {
-            menu("Sudah ditunggu, ikan tidak menyambar. Umpan tersisa " + umpan + ".",
-                new Object[][]{
-                    {"MEMANCING LAGI", (Runnable) () -> memancing(tempat)},
-                    {"KEMBALI", (Runnable) this::persimpangan}
-                });
+            memancing(tempat);
+            bicara("Sudah ditunggu, ikan tidak menyambar. Umpan tersisa " + umpan + ". Pilih lagi.");
         }
     }
 
@@ -991,7 +1298,7 @@ public class MainActivity extends Activity {
         if (tanggal == 8) s += " Hari ini Festival Desa.";
         menu(s, new Object[][]{
             {"TOKO BENIH", (Runnable) () -> { bunyi("buka_pintu"); toko(); }},
-            {"RUMAH JURAGAN, JUAL BELI", (Runnable) () -> { bunyi("buka_pintu"); juragan("Kamu sampai di rumah Juragan yang besar."); }},
+            {"RUMAH JURAGAN, JUAL BELI SAWAH DAN KEBUN", (Runnable) () -> { bunyi("buka_pintu"); juragan("Kamu sampai di rumah Juragan yang besar."); }},
             {"TOKO PERABOT", (Runnable) () -> { bunyi("buka_pintu"); tokoPerabot(); }},
             {"WARUNG MAKANAN TEMPO DULU", (Runnable) () -> { bunyi("buka_pintu"); warung(); }},
             {"PANDAI BESI", (Runnable) () -> { bunyi("buka_pintu"); pandaiBesi(); }},
@@ -1026,17 +1333,20 @@ public class MainActivity extends Activity {
     void juragan(String narasi) {
         int nilaiSemua = nilaiSayur() + kali(telur, 50) + kali(susu, 100) + kali(wol, 300) +
             nilaiIkan + kali(jamur, 70) + nilaiTambang + kali(kayu, 10);
-        menu(narasi + " Juragan berkata: Mari, " + nama + ", duduk dulu. Kebunku banyak, sawahku luas, gudangku penuh. " +
-            "Kalau kamu jual hasil panen, ikan, telur, susu, wol, jamur, kayu, dan hasil tambang ke saya, harganya saya naikkan 20 persen dari kotak pengiriman, dan langsung dibayar tunai. " +
-            "Saya juga jual benih padi, pakan, kayu, dan bijih. Kalau mau, kamu juga bisa kerja di sawah atau kebun saya. " +
+        menu(narasi + " Juragan berkata: Mari, " + nama + ", duduk dulu. Saya menjual sawah dan menjual kebun. " +
+            "Sawah khusus untuk menanam padi, harganya 5000 per petak. Kebun untuk sayur mayur buah dan biji-bijian, harganya 7000 per petak. " +
+            "Petak kebun kamu sekarang " + jumlahKebun + ", petak sawah kamu " + jumlahSawah + ". " +
+            "Saya juga membeli hasil panen, ikan, telur, susu, wol, jamur, kayu, dan hasil tambang, harganya naik 20 persen dan langsung dibayar tunai. " +
             "Uang kamu " + uang + ". Semua barang di tas nilainya " + nilaiSemua +
             ", kalau dijual ke saya jadi " + (kali(nilaiSemua, 120) / 100) + ".",
             new Object[][]{
+                {"BELI SAWAH 1 PETAK, HARGA 5000", (Runnable) this::beliSawah},
+                {"BELI KEBUN 1 PETAK, HARGA 7000", (Runnable) this::beliKebun},
                 {"JUAL SEMUA HASIL KE JURAGAN", (Runnable) this::jualSemuaKeJuragan},
-                {"JUAL SAYUR BUAH DAN PADI KE JURAGAN", (Runnable) () -> {
+                {"JUAL HASIL PANEN KE JURAGAN", (Runnable) () -> {
                     int n = totalSayur(), v = kali(nilaiSayur(), 120) / 100;
                     if (n == 0) { juragan("Juragan berkata: Kamu belum bawa hasil panen."); return; }
-                    tasSayur = new int[13]; uang += v;
+                    tasSayur = new int[21]; uang += v;
                     bunyi("suara_pembayaran"); simpan();
                     juragan("Juragan membeli " + n + " hasil panenmu seharga " + v + ". Uang kamu sekarang " + uang + ".");
                 }},
@@ -1056,7 +1366,7 @@ public class MainActivity extends Activity {
                     if (!kerja(60, 15)) return;
                     int upah = 300 + acak.nextInt(200);
                     uang += upah; bunyi("siram"); simpan();
-                    juragan("Kamu membantu menanam padi di sawah Juragan yang luas. Upahmu " + upah + ". Uang sekarang " + uang + ". " + waktu() + ".");
+                    juragan("Kamu membantu menanam padi di sawah Juragan. Upahmu " + upah + ". Uang sekarang " + uang + ". " + waktu() + ".");
                 }},
                 {"KERJA DI KEBUN JURAGAN", (Runnable) () -> {
                     if (!kerja(60, 15)) return;
@@ -1068,12 +1378,30 @@ public class MainActivity extends Activity {
             });
     }
 
+    void beliSawah() {
+        if (jumlahSawah >= 12) { juragan("Juragan berkata: Sawahmu sudah 12 petak, sudah luas sekali."); return; }
+        if (uang < 5000) { juragan("Juragan berkata: Uangmu belum cukup untuk beli sawah. Harga sawah 5000, uangmu " + uang + "."); return; }
+        uang -= 5000; jumlahSawah++;
+        bunyi("suara_pembayaran"); simpan();
+        juragan("Kamu membeli sawah 1 petak dari Juragan. Sekarang sawahmu " + jumlahSawah +
+            " petak, khusus menanam padi. Masuk perkebunan, lalu pilih SAWAH. Uang sekarang " + uang + ".");
+    }
+
+    void beliKebun() {
+        if (jumlahKebun >= 12) { juragan("Juragan berkata: Kebunmu sudah 12 petak, sudah luas sekali."); return; }
+        if (uang < 7000) { juragan("Juragan berkata: Uangmu belum cukup untuk beli kebun. Harga kebun 7000, uangmu " + uang + "."); return; }
+        uang -= 7000; jumlahKebun++;
+        bunyi("suara_pembayaran"); simpan();
+        juragan("Kamu membeli kebun 1 petak dari Juragan. Sekarang perkebunanmu " + jumlahKebun +
+            " petak, untuk sayur mayur buah dan biji-bijian. Uang sekarang " + uang + ".");
+    }
+
     void jualSemuaKeJuragan() {
         int nilai = nilaiSayur() + kali(telur, 50) + kali(susu, 100) + kali(wol, 300) +
             nilaiIkan + kali(jamur, 70) + nilaiTambang + kali(kayu, 10);
         if (nilai == 0) { juragan("Juragan berkata: Tasmu kosong, belum ada yang bisa saya beli."); return; }
         int bayar = kali(nilai, 120) / 100;
-        tasSayur = new int[13];
+        tasSayur = new int[21];
         telur = 0; susu = 0; wol = 0; ikan = 0; nilaiIkan = 0;
         jamur = 0; permata = 0; nilaiTambang = 0; kayu = 0;
         uang += bayar;
@@ -1106,7 +1434,7 @@ public class MainActivity extends Activity {
         if (ibadahHariIni) { desa("Kamu sudah berdoa hari ini. Hati kamu tenang."); return; }
         if (!kerja(30, 0)) return;
         ibadahHariIni = true;
-        stamina = Math.min(100, stamina + 15);
+        stamina = Math.min(120, stamina + 15);
         for (int i = 0; i < 5; i++) hatiGadis[i]++;
         bunyi("buka_pintu");
         desa("Kamu masuk " + tempat + " dengan sopan dan berdoa dengan tenang. Hati kamu jadi damai. Stamina sekarang " + stamina + ". " + waktu() + ".");
@@ -1114,7 +1442,7 @@ public class MainActivity extends Activity {
 
     void tokoPerabot() {
         menu("Penjaga Toko Perabot berkata: Selamat datang, " + nama + ". Uang kamu " + uang +
-            ". Kulkas 1500, TV besar 1200, meja makan 800, lemari besar 1000, kasur besar 1000, dapur besar 2000.",
+            ". Kulkas 1500, TV besar 1200, meja makan 800, lemari besar 1000, kasur besar 1000, dapur besar 2000. Pilih.",
             new Object[][]{
                 {"BELI KULKAS 1500", (Runnable) () -> beliPerabot(1500, "kulkas")},
                 {"BELI TV BESAR 1200", (Runnable) () -> beliPerabot(1200, "tv")},
@@ -1130,8 +1458,8 @@ public class MainActivity extends Activity {
         boolean sudah = (apa.equals("kulkas") && kulkas) || (apa.equals("tv") && tvBesar) ||
             (apa.equals("meja") && mejaMakan) || (apa.equals("lemari") && lemariBesar) ||
             (apa.equals("kasur") && kasurBesar) || (apa.equals("dapur") && dapurBesar);
-        if (sudah) { desa("Kamu sudah punya perabot itu di rumah."); return; }
-        if (uang < harga) { desa("Uang tidak cukup. Uang " + uang + ", harga " + harga + "."); return; }
+        if (sudah) { tokoPerabot(); bicara("Kamu sudah punya perabot itu di rumah. Pilih lagi."); return; }
+        if (uang < harga) { tokoPerabot(); bicara("Uang tidak cukup. Uang " + uang + ", harga " + harga + ". Pilih lagi."); return; }
         uang -= harga;
         if (apa.equals("kulkas")) kulkas = true;
         else if (apa.equals("tv")) tvBesar = true;
@@ -1141,16 +1469,17 @@ public class MainActivity extends Activity {
         else if (apa.equals("dapur")) dapurBesar = true;
         bunyi("suara_pembayaran");
         simpan();
-        desa("Berhasil dibeli dan diantar ke rumahmu. Uang sekarang " + uang + ".");
+        tokoPerabot();
+        bicara("Berhasil dibeli dan diantar ke rumahmu. Uang sekarang " + uang + ". Pilih lagi.");
     }
 
     void warung() {
         StringBuilder sb = new StringBuilder();
         sb.append("Ibu warung berkata: Monggo, ").append(nama)
-          .append(", ini warung tempo dulu. Makanan dan minumannya seperti zaman dulu. Uang kamu ")
+          .append(", ini warung tempo dulu. Uang kamu ")
           .append(uang).append(". Menunya: ");
         for (String[] m : menuWarung) sb.append(m[0]).append(" ").append(m[1]).append(", ");
-        sb.append("Makanan di tas ").append(makananWarung).append(".");
+        sb.append("Makanan di tas ").append(makananWarung).append(". Pilih.");
         ArrayList<Object[]> item = new ArrayList<>();
         for (String[] m : menuWarung) {
             final String namaMenu = m[0];
@@ -1165,15 +1494,11 @@ public class MainActivity extends Activity {
     }
 
     void beliMakanan(int harga, String apa) {
-        if (uang < harga) { warung(); bicara("Uang tidak cukup."); return; }
+        if (uang < harga) { warung(); bicara("Uang tidak cukup. Pilih lagi."); return; }
         uang -= harga; makananWarung++;
         bunyi("suara_pembayaran");
-        menu("Kamu membeli " + apa + ", dibungkus daun pisang, masuk tas. Makanan warung di tas " +
-            makananWarung + ". Uang sekarang " + uang + ".",
-            new Object[][]{
-                {"BELI LAGI", (Runnable) this::warung},
-                {"KELUAR WARUNG", (Runnable) () -> { bunyi("tutup_pintu"); desa("Kamu keluar Warung."); }}
-            });
+        warung();
+        bicara("Kamu membeli " + apa + ", masuk tas. Makanan warung di tas " + makananWarung + ". Uang sekarang " + uang + ". Pilih lagi.");
     }
 
     void pandaiBesi() {
@@ -1184,7 +1509,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 6; i++)
             sb.append(alatNama[i]).append(" level ").append(alatLevel[i])
               .append(", ").append(alatGuna[i]).append(". ");
-        sb.append("Naik ke level 2 butuh uang 500 dan bijih 5. Level 3 butuh uang 1000 dan bijih 10.");
+        sb.append("Naik ke level 2 butuh uang 500 dan bijih 5. Level 3 butuh uang 1000 dan bijih 10. Pilih.");
         ArrayList<Object[]> item = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             final int idx = i;
@@ -1197,31 +1522,31 @@ public class MainActivity extends Activity {
     }
 
     void upgradeAlat(int i) {
-        if (alatLevel[i] >= 3) { pandaiBesi(); bicara(alatNama[i] + " sudah level paling tinggi."); return; }
+        if (alatLevel[i] >= 3) { pandaiBesi(); bicara(alatNama[i] + " sudah level paling tinggi. Pilih lagi."); return; }
         int butuhUang = kali(alatLevel[i], 500);
         int butuhBijih = kali(alatLevel[i], 5);
         if (uang < butuhUang || bijih < butuhBijih) {
             pandaiBesi();
             bicara("Belum cukup untuk " + alatNama[i] + ". Butuh uang " + butuhUang +
-                " dan bijih " + butuhBijih + ". Uang kamu " + uang + ", bijih " + bijih + ".");
+                " dan bijih " + butuhBijih + ". Uang kamu " + uang + ", bijih " + bijih + ". Pilih lagi.");
             return;
         }
         uang -= butuhUang; bijih -= butuhBijih; alatLevel[i]++;
         bunyi("naiklevel");
         simpan();
         pandaiBesi();
-        bicara(alatNama[i] + " diupgrade jadi level " + alatLevel[i] + ". " + alatGuna[i] + ".");
+        bicara(alatNama[i] + " diupgrade jadi level " + alatLevel[i] + ". " + alatGuna[i] + ". Pilih lagi.");
     }
 
     void pilihGadis(int mode) {
         String judul = mode == 0 ? "Mau bicara dengan siapa?" :
-            mode == 1 ? "Mau beri hadiah ke siapa?" : "Mau melamar siapa?";
+            mode == 1 ? "Mau beri hadiah ke siapa?" : "Mau melamar siapa? Syarat melamar: hati gadis warna oranye atau merah, dan punya bulu biru dari toko harga 1000.";
         menu(judul, new Object[][]{
-            {(namaGadis[0] + ", PERPUSTAKAAN").toUpperCase(), (Runnable) () -> aksiGadis(0, mode)},
-            {(namaGadis[1] + ", TOKO BENIH").toUpperCase(), (Runnable) () -> aksiGadis(1, mode)},
-            {(namaGadis[2] + ", PETERNAKAN AYAM").toUpperCase(), (Runnable) () -> aksiGadis(2, mode)},
-            {(namaGadis[3] + ", KLINIK").toUpperCase(), (Runnable) () -> aksiGadis(3, mode)},
-            {(namaGadis[4] + ", PENGINAPAN").toUpperCase(), (Runnable) () -> aksiGadis(4, mode)},
+            {(namaGadis[0] + ", PERPUSTAKAAN, HATI " + warnaHati(hatiGadis[0])).toUpperCase(), (Runnable) () -> aksiGadis(0, mode)},
+            {(namaGadis[1] + ", TOKO BENIH, HATI " + warnaHati(hatiGadis[1])).toUpperCase(), (Runnable) () -> aksiGadis(1, mode)},
+            {(namaGadis[2] + ", PETERNAKAN AYAM, HATI " + warnaHati(hatiGadis[2])).toUpperCase(), (Runnable) () -> aksiGadis(2, mode)},
+            {(namaGadis[3] + ", KLINIK, HATI " + warnaHati(hatiGadis[3])).toUpperCase(), (Runnable) () -> aksiGadis(3, mode)},
+            {(namaGadis[4] + ", PENGINAPAN, HATI " + warnaHati(hatiGadis[4])).toUpperCase(), (Runnable) () -> aksiGadis(4, mode)},
             {"KEMBALI", (Runnable) () -> desa("Kamu kembali ke desa.")}
         });
     }
@@ -1260,54 +1585,77 @@ public class MainActivity extends Activity {
             masakan--; hadiahGadis[i] = true; hatiGadis[i] += 2;
             bunyi("beri_hadiah");
             desa("Kamu memberi masakan ke " + namaGadis[i] + ". Hatinya " + warnaHati(hatiGadis[i]) + ".");
-        } else desa("Kamu tidak punya " + sukaGadis[i] + " untuk " + namaGadis[i] + ".");
+        } else desa("Kamu tidak punya " + sukaGadis[i] + " untuk " + namaGadis[i] + ". Dia suka " + sukaGadis[i] + ".");
     }
 
     void lamar(int i) {
-        if (menikah) { desa("Sudah menikah dengan " + istri + "."); return; }
-        if (!punyaBuluBiru) { desa("Butuh bulu biru, beli di toko 1000."); return; }
-        if (hatiGadis[i] < 40) { desa("Hati " + namaGadis[i] + " masih " + warnaHati(hatiGadis[i]) + "."); return; }
+        if (menikah) {
+            desa(namaGadis[i] + " berkata: Kamu sudah punya istri, " + istri + " berada di rumahmu. Aku tidak mau.");
+            return;
+        }
+        StringBuilder kurang = new StringBuilder();
+        if (hatiGadis[i] < 40)
+            kurang.append("hatiku masih warna ").append(warnaHati(hatiGadis[i]))
+                  .append(", harus warna oranye atau merah. Sering bicara denganku dan beri aku ")
+                  .append(sukaGadis[i]).append(" setiap hari. ");
+        if (!punyaBuluBiru)
+            kurang.append("kamu belum punya bulu biru untuk melamar. Bulu biru beli di Toko Benih, harganya 1000. ");
+        if (kurang.length() > 0) {
+            desa("Kamu melamar " + namaGadis[i] + ". " + namaGadis[i] +
+                " berkata: Maaf, " + nama + ", aku belum mau. Yang kurang: " + kurang +
+                "Kalau sudah cukup, lamar aku lagi ya.");
+            return;
+        }
         punyaBuluBiru = false; menikah = true; istri = namaGadis[i]; hariMenikah = hari;
         bunyi("hadiah_cinta");
-        desa("Kamu melamar " + istri + " dengan bulu biru. Dia menerima. " + istri + " tinggal di rumahmu.");
+        simpan();
+        desa("Kamu melamar " + istri + " dengan bulu biru. " + istri +
+            " berkata: Iya, " + nama + ", aku mau jadi istrimu. Aku sayang kamu. " +
+            "Sekarang kamu telah memiliki istri. Istrimu " + istri +
+            " berada di rumahmu, tinggal satu rumah denganmu, bisa memasak untukmu. Pulang ke rumah untuk menemuinya.");
     }
 
     void toko() {
         StringBuilder sb = new StringBuilder();
         sb.append(namaGadis[1]).append(" berkata: Selamat datang, ").append(nama)
-          .append(". Uang ").append(uang).append(". Benih yang dijual: ");
-        for (int i = 1; i < 13; i++)
+          .append(". Uang ").append(uang).append(". Benih sayur buah dan biji-bijian: ");
+        for (int i = 1; i < 21; i++)
             sb.append(namaTanaman[i]).append(" ").append(hargaBenih[i])
               .append(" musim ").append(namaMusim[musimTanaman[i]]).append(", ");
-        sb.append("umpan 20 dapat 5, pakan ayam 10, pakan ternak 20, ayam 500, sapi 2000, domba 1500, bulu biru 1000.");
+        sb.append("umpan 20 dapat 5, pakan ayam 10, pakan ternak 20, ayam 500, sapi 2000, kambing 1500, bulu biru 1000. ");
+        sb.append("Ayam di kandang ").append(ayam).append(", sapi ").append(sapi).append(", kambing ").append(domba).append(". Pilih.");
         ArrayList<Object[]> item = new ArrayList<>();
-        for (int i = 1; i < 13; i++) {
+        for (int i = 1; i < 21; i++) {
             final int j = i;
             item.add(new Object[]{("BELI BENIH " + namaTanaman[i] + " " + hargaBenih[i] +
                 ", PUNYA " + benih[i]).toUpperCase(),
-                (Runnable) () -> beli(hargaBenih[j], () -> benih[j]++)});
+                (Runnable) () -> beli(hargaBenih[j], () -> benih[j]++, "benih " + namaTanaman[j])});
         }
-        item.add(new Object[]{"BELI UMPAN 20", (Runnable) () -> beli(20, () -> umpan += 5)});
-        item.add(new Object[]{"BELI PAKAN AYAM 10", (Runnable) () -> beli(10, () -> pakanAyam += 10)});
-        item.add(new Object[]{"BELI PAKAN TERNAK 20", (Runnable) () -> beli(20, () -> pakanTernak += 10)});
-        item.add(new Object[]{"BELI AYAM 500", (Runnable) () -> beli(500, () -> ayam++)});
-        item.add(new Object[]{"BELI SAPI 2000", (Runnable) () -> beli(2000, () -> sapi++)});
-        item.add(new Object[]{"BELI DOMBA 1500", (Runnable) () -> beli(1500, () -> domba++)});
-        item.add(new Object[]{"BELI BULU BIRU 1000", (Runnable) () -> beli(1000, () -> punyaBuluBiru = true)});
+        item.add(new Object[]{"BELI UMPAN 20", (Runnable) () -> beli(20, () -> umpan += 5, "umpan")});
+        item.add(new Object[]{"BELI PAKAN AYAM 10", (Runnable) () -> beli(10, () -> pakanAyam += 10, "pakan ayam")});
+        item.add(new Object[]{"BELI PAKAN TERNAK 20", (Runnable) () -> beli(20, () -> pakanTernak += 10, "pakan ternak")});
+        item.add(new Object[]{"BELI AYAM 500", (Runnable) () -> beli(500, () -> {
+            ayam++; namaAyam[ayam - 1] = "Ayam " + ayam;
+        }, "ayam baru, sekarang Ayam " + (ayam + 1) + " ada di kandang")});
+        item.add(new Object[]{"BELI SAPI 2000", (Runnable) () -> beli(2000, () -> {
+            sapi++; namaSapi[sapi - 1] = "Sapi " + sapi;
+        }, "sapi baru, sekarang Sapi " + (sapi + 1) + " ada di kandang")});
+        item.add(new Object[]{"BELI KAMBING 1500", (Runnable) () -> beli(1500, () -> {
+            domba++; namaKambing[domba - 1] = "Kambing " + domba;
+        }, "kambing baru, sekarang Kambing " + (domba + 1) + " ada di kandang")});
+        item.add(new Object[]{"BELI BULU BIRU 1000", (Runnable) () -> beli(1000, () -> punyaBuluBiru = true, "bulu biru untuk melamar gadis")});
         item.add(new Object[]{"KELUAR TOKO",
             (Runnable) () -> { bunyi("tutup_pintu"); desa("Kamu keluar toko."); }});
         menu(sb.toString(), item.toArray(new Object[0][]));
     }
 
-    void beli(int harga, Runnable dapat) {
-        if (uang < harga) { toko(); bicara("Uang tidak cukup."); return; }
+    void beli(int harga, Runnable dapat, String apa) {
+        if (uang < harga) { toko(); bicara("Uang tidak cukup. Pilih lagi."); return; }
         uang -= harga; dapat.run();
         bunyi("suara_pembayaran");
-        menu("Berhasil dibeli. Uang sekarang " + uang + ".",
-            new Object[][]{
-                {"BELANJA LAGI", (Runnable) this::toko},
-                {"KELUAR TOKO", (Runnable) () -> { bunyi("tutup_pintu"); desa("Kamu keluar toko."); }}
-            });
+        simpan();
+        toko();
+        bicara("Berhasil membeli " + apa + ". Uang sekarang " + uang + ". Pilih lagi.");
     }
 
     void tidur() {
@@ -1319,7 +1667,7 @@ public class MainActivity extends Activity {
             kotak = 0; nilaiKotak = 0;
         }
         int tumbuh = 0, tidak = 0;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 24; i++) {
             if (tanaman[i] >= 2 && tanaman[i] <= 4) {
                 if (disiram[i] || cuaca == 1) { tanaman[i]++; tumbuh++; } else tidak++;
             }
@@ -1330,28 +1678,106 @@ public class MainActivity extends Activity {
         if (ayamMakan) telurSarang = ayam;
         else if (ayam > 0) kabar.append("Ayam tidak makan kemarin, tidak bertelur. ");
         ayamMakan = false; ayamElus = false;
-        sapiMakan = false; sapiSikat = false; sudahPerah = false;
+        sapiMakan = false; sapiSikat = false;
+        sudahPerahSapi = new boolean[30];
         bicaraGadis = new boolean[5];
         hadiahGadis = new boolean[5];
         ibadahHariIni = false;
-        if (wolHari > 0) wolHari--;
+        sudahMandi = false;
+        for (int i = 0; i < domba; i++) if (wolHariKambing[i] > 0) wolHariKambing[i]--;
         boolean menetas = false;
         if (tetasHari > 0) {
             tetasHari--;
-            if (tetasHari == 0) { ayam++; tetasHari = -1; menetas = true;
-                kabar.append("Telur menetas. Ayam sekarang ").append(ayam).append(". "); }
+            if (tetasHari == 0) {
+                tetasHari = -1; menetas = true;
+                anakAyam++;
+                namaAnakAyam[anakAyam - 1] = "Anak Ayam " + anakAyam;
+                umurAnakAyam[anakAyam - 1] = 0;
+                kabar.append("Telur menetas di kandang. Sekarang ada ")
+                     .append(namaAnakAyam[anakAyam - 1]).append(" di kandang ayam. ");
+            }
         }
-        if (menikah && hariMenikah > 0 && hari - hariMenikah == 30) kabar.append(istri).append(" hamil. ");
-        if (menikah && hariMenikah > 0 && hari - hariMenikah == 60) kabar.append("Bayi kalian lahir sehat. ");
+        int i = 0;
+        while (i < anakAyam) {
+            umurAnakAyam[i]++;
+            if (umurAnakAyam[i] >= 5) {
+                String nm = namaHewan(namaAnakAyam, i, "Anak Ayam");
+                ayam++;
+                namaAyam[ayam - 1] = nm;
+                kabar.append(nm).append(" sudah besar, sekarang jadi Ayam ").append(ayam)
+                     .append(" di kandang. ");
+                for (int j = i; j < anakAyam - 1; j++) {
+                    namaAnakAyam[j] = namaAnakAyam[j + 1];
+                    umurAnakAyam[j] = umurAnakAyam[j + 1];
+                }
+                anakAyam--;
+                namaAnakAyam[anakAyam] = null;
+                umurAnakAyam[anakAyam] = 0;
+            } else i++;
+        }
 
         hari++; tanggal++; jam = 6; menit = 0; stamina = kasurBesar ? 120 : 100;
+
+        if (menikah && !istriHamil && !punyaBayi && hariMenikah > 0 && hari - hariMenikah >= 10) {
+            istriHamil = true;
+            hariMulaiHamil = hari;
+            kabar.append(istri).append(" berkata: ").append(nama)
+                 .append(", aku hamil. Kandungan kita sudah mulai, lahir dalam 20 hari. ");
+        }
+        if (istriHamil && hari - hariMulaiHamil >= 20) {
+            istriHamil = false;
+            punyaBayi = true;
+            umurAnak = 0;
+            jenisBayi = acak.nextInt(2) == 0 ? "laki-laki" : "perempuan";
+            namaBayi = "Bayi";
+            kabar.append("Bayi kalian lahir sehat, ").append(jenisBayi)
+                 .append(". Sekarang kamu punya bayi di rumah. Namanya bisa diubah di menu pengaturan, di dalam rumah. ");
+        } else if (punyaBayi) {
+            String tahapKemarin = tahapAnak();
+            umurAnak++;
+            String tahapSekarang = tahapAnak();
+            if (!tahapSekarang.equals(tahapKemarin))
+                kabar.append(namaBayi).append(" sekarang sudah ").append(tahapSekarang)
+                     .append(", umur ").append(umurAnak).append(" hari. ");
+            if (tahapSekarang.equals("dewasa")) {
+                int dibantu = 0;
+                for (int k = 0; k < 24; k++) {
+                    if (tanaman[k] >= 2 && tanaman[k] <= 4 && !disiram[k]) {
+                        disiram[k] = true; dibantu++;
+                    }
+                }
+                if (dibantu > 0)
+                    kabar.append(namaBayi).append(" bekerja membantu di kebun dan sawah, menyiram ")
+                         .append(dibantu).append(" tanaman pagi ini. ");
+            }
+        }
+
+        if (menikah) {
+            if (telur > 0 && susu > 0) {
+                telur--; susu--; masakan++;
+                kabar.append(istri).append(" otomatis memasak telur dan susu di dapur pagi ini. Masakan sekarang ")
+                     .append(masakan).append(". ");
+            } else if (ikan > 0) {
+                ikan--; nilaiIkan = Math.max(0, nilaiIkan - 100); masakan++;
+                kabar.append(istri).append(" otomatis memasak ikan bakar di dapur pagi ini. Masakan sekarang ")
+                     .append(masakan).append(". ");
+            } else if (jamur > 0) {
+                jamur--; masakan++;
+                kabar.append(istri).append(" otomatis memasak tumis jamur di dapur pagi ini. Masakan sekarang ")
+                     .append(masakan).append(". ");
+            } else {
+                kabar.append(istri).append(" berkata: Bahan di dapur kurang, ").append(nama)
+                     .append(". Telur habis, susu habis, ikan tidak ada, jamur tidak ada. Tolong ambil dari kandang, memancing, atau ke hutan ya. ");
+            }
+        }
+
         if (tanggal > 30) {
             tanggal = 1; musim++;
             if (musim > 3) { musim = 0; tahun++; }
             kabar.append("Musim berganti jadi ").append(namaMusim[musim]).append(". ");
-            for (int i = 0; i < 6; i++) {
-                if (tanaman[i] >= 2 && musimTanaman[jenis[i]] != musim) {
-                    tanaman[i] = 1; jenis[i] = 0;
+            for (int k = 0; k < 24; k++) {
+                if (tanaman[k] >= 2 && musimTanaman[jenis[k]] != musim) {
+                    tanaman[k] = 1; jenis[k] = 0;
                 }
             }
         }
@@ -1380,6 +1806,20 @@ public class MainActivity extends Activity {
         } catch (Exception ex) { }
     }
 
+    String gabungNama(String[] a) {
+        StringBuilder sb = new StringBuilder();
+        for (String v : a) sb.append(v == null ? "" : v).append("|");
+        return sb.toString();
+    }
+
+    void pisahNama(String s, String[] a) {
+        try {
+            String[] x = s.split("[|]");
+            for (int i = 0; i < a.length && i < x.length; i++)
+                if (!x[i].isEmpty()) a[i] = x[i];
+        } catch (Exception ex) { }
+    }
+
     void simpan() {
         SharedPreferences.Editor e = getSharedPreferences("game", MODE_PRIVATE).edit();
         e.putString("nama", nama); e.putString("istri", istri);
@@ -1388,6 +1828,7 @@ public class MainActivity extends Activity {
         e.putInt("jam", jam); e.putInt("menit", menit);
         e.putInt("stamina", stamina); e.putInt("cuaca", cuaca);
         e.putInt("uang", uang); e.putInt("umpan", umpan);
+        e.putInt("jumlahKebun", jumlahKebun); e.putInt("jumlahSawah", jumlahSawah);
         e.putInt("ikan", ikan); e.putInt("nilaiIkan", nilaiIkan);
         e.putInt("kolamIkan", kolamIkan); e.putInt("kolamNilai", kolamNilai);
         e.putInt("makananWarung", makananWarung); e.putInt("permata", permata);
@@ -1396,17 +1837,28 @@ public class MainActivity extends Activity {
         e.putString("benih", gabung(benih));
         e.putString("tasSayur", gabung(tasSayur));
         e.putString("alatLevel", gabung(alatLevel));
-        e.putInt("ayam", ayam); e.putInt("sapi", sapi); e.putInt("domba", domba);
+        e.putInt("ayam", ayam); e.putInt("anakAyam", anakAyam);
+        e.putInt("sapi", sapi); e.putInt("domba", domba);
+        e.putString("namaAyam", gabungNama(namaAyam));
+        e.putString("namaAnakAyam", gabungNama(namaAnakAyam));
+        e.putString("umurAnakAyam", gabung(umurAnakAyam));
+        e.putString("namaSapi", gabungNama(namaSapi));
+        e.putString("namaKambing", gabungNama(namaKambing));
+        e.putString("wolHariKambing", gabung(wolHariKambing));
         e.putInt("pakanAyam", pakanAyam); e.putInt("pakanTernak", pakanTernak);
         e.putInt("kayu", kayu); e.putInt("bunga", bunga);
         e.putInt("telur", telur); e.putInt("susu", susu);
         e.putInt("masakan", masakan); e.putInt("jamur", jamur);
         e.putBoolean("menikah", menikah); e.putBoolean("rumahBesar", rumahBesar);
+        e.putInt("hariMenikah", hariMenikah);
+        e.putBoolean("istriHamil", istriHamil); e.putBoolean("punyaBayi", punyaBayi);
+        e.putInt("hariMulaiHamil", hariMulaiHamil); e.putInt("umurAnak", umurAnak);
+        e.putString("namaBayi", namaBayi); e.putString("jenisBayi", jenisBayi);
         e.putBoolean("kulkas", kulkas); e.putBoolean("tvBesar", tvBesar);
         e.putBoolean("mejaMakan", mejaMakan); e.putBoolean("lemariBesar", lemariBesar);
         e.putBoolean("kasurBesar", kasurBesar); e.putBoolean("dapurBesar", dapurBesar);
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 6; i++) sb.append(tanaman[i]).append(",").append(jenis[i]).append(";");
+        for (int k = 0; k < 24; k++) sb.append(tanaman[k]).append(",").append(jenis[k]).append(";");
         e.putString("lahan", sb.toString());
         e.putString("hatiGadis", gabung(hatiGadis));
         e.apply();
@@ -1423,30 +1875,43 @@ public class MainActivity extends Activity {
         jam = sp.getInt("jam", 6); menit = sp.getInt("menit", 0);
         stamina = sp.getInt("stamina", 100); cuaca = sp.getInt("cuaca", 0);
         uang = sp.getInt("uang", 1000000); umpan = sp.getInt("umpan", 5);
+        jumlahKebun = sp.getInt("jumlahKebun", 6); jumlahSawah = sp.getInt("jumlahSawah", 0);
         ikan = sp.getInt("ikan", 0); nilaiIkan = sp.getInt("nilaiIkan", 0);
         kolamIkan = sp.getInt("kolamIkan", 0); kolamNilai = sp.getInt("kolamNilai", 0);
         makananWarung = sp.getInt("makananWarung", 0); permata = sp.getInt("permata", 0);
         nilaiTambang = sp.getInt("nilaiTambang", 0);
         bijih = sp.getInt("bijih", 0);
-        benih = new int[13]; pisah(sp.getString("benih", ""), benih);
-        tasSayur = new int[13]; pisah(sp.getString("tasSayur", ""), tasSayur);
+        benih = new int[21]; pisah(sp.getString("benih", ""), benih);
+        tasSayur = new int[21]; pisah(sp.getString("tasSayur", ""), tasSayur);
         alatLevel = new int[]{1, 1, 1, 1, 1, 1};
         pisah(sp.getString("alatLevel", ""), alatLevel);
-        ayam = sp.getInt("ayam", 1); sapi = sp.getInt("sapi", 1); domba = sp.getInt("domba", 0);
+        ayam = sp.getInt("ayam", 1); anakAyam = sp.getInt("anakAyam", 0);
+        sapi = sp.getInt("sapi", 1); domba = sp.getInt("domba", 0);
+        namaAyam = new String[30]; pisahNama(sp.getString("namaAyam", ""), namaAyam);
+        namaAnakAyam = new String[30]; pisahNama(sp.getString("namaAnakAyam", ""), namaAnakAyam);
+        umurAnakAyam = new int[30]; pisah(sp.getString("umurAnakAyam", ""), umurAnakAyam);
+        namaSapi = new String[30]; pisahNama(sp.getString("namaSapi", ""), namaSapi);
+        namaKambing = new String[30]; pisahNama(sp.getString("namaKambing", ""), namaKambing);
+        wolHariKambing = new int[30]; pisah(sp.getString("wolHariKambing", ""), wolHariKambing);
         pakanAyam = sp.getInt("pakanAyam", 10); pakanTernak = sp.getInt("pakanTernak", 20);
         kayu = sp.getInt("kayu", 0); bunga = sp.getInt("bunga", 0);
         telur = sp.getInt("telur", 0); susu = sp.getInt("susu", 0);
         masakan = sp.getInt("masakan", 0); jamur = sp.getInt("jamur", 0);
         menikah = sp.getBoolean("menikah", false); rumahBesar = sp.getBoolean("rumahBesar", false);
+        hariMenikah = sp.getInt("hariMenikah", -1);
+        istriHamil = sp.getBoolean("istriHamil", false); punyaBayi = sp.getBoolean("punyaBayi", false);
+        hariMulaiHamil = sp.getInt("hariMulaiHamil", -1); umurAnak = sp.getInt("umurAnak", 0);
+        namaBayi = sp.getString("namaBayi", "Bayi"); jenisBayi = sp.getString("jenisBayi", "");
         kulkas = sp.getBoolean("kulkas", false); tvBesar = sp.getBoolean("tvBesar", false);
         mejaMakan = sp.getBoolean("mejaMakan", false); lemariBesar = sp.getBoolean("lemariBesar", false);
         kasurBesar = sp.getBoolean("kasurBesar", false); dapurBesar = sp.getBoolean("dapurBesar", false);
+        tanaman = new int[24]; jenis = new int[24];
         try {
             String[] bagian = sp.getString("lahan", "").split(";");
-            for (int i = 0; i < 6 && i < bagian.length; i++) {
-                String[] x = bagian[i].split(",");
-                tanaman[i] = Integer.parseInt(x[0]);
-                jenis[i] = Integer.parseInt(x[1]);
+            for (int k = 0; k < 24 && k < bagian.length; k++) {
+                String[] x = bagian[k].split(",");
+                tanaman[k] = Integer.parseInt(x[0]);
+                jenis[k] = Integer.parseInt(x[1]);
             }
         } catch (Exception ex) { }
         pisah(sp.getString("hatiGadis", ""), hatiGadis);
@@ -1470,7 +1935,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        tts = new TextToSpeech(this, status -> {
+        tts = new TextToSpeech(this,status -> {
             if (status == TextToSpeech.SUCCESS) {
                 int hasil = tts.setLanguage(new Locale("id", "ID"));
                 if (hasil != TextToSpeech.LANG_MISSING_DATA &&

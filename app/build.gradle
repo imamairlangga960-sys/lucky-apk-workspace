@@ -10,8 +10,8 @@ android {
         applicationId "com.imam.gamepertanian"
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName "0.0.1.3"
+        versionCode 12
+        versionName "0.0.1.4"
     }
 
     buildTypes {
