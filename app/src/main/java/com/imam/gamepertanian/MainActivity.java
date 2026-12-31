@@ -1,5 +1,8 @@
 package com.imam.gamepertanian;
 
+```java
+package com.imam.gamepertanian;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
@@ -166,7 +169,7 @@ public class MainActivity extends Activity {
         teks.setText(s);
         if (!ttsSiap || !gameAktif) return;
         StringBuilder baru = new StringBuilder();
-        for (String kalimat : s.split("\. ")) {
+        for (String kalimat : s.split("[.] ")) {
             String k = kalimat.trim();
             if (k.isEmpty()) continue;
             if (sudahDiucap.contains(k)) continue;
@@ -559,7 +562,7 @@ public class MainActivity extends Activity {
         int ruang = 150 - kolamIkan;
         if (ruang <= 0) { kolamMenu("Kolam sudah penuh, 150 ikan. Ambil dulu sebagian."); return; }
         int n = Math.min(Math.min(mau, ikan), ruang);
-        int nilai = nilaiIkan _ n / ikan;
+        int nilai = nilaiIkan * n / ikan;
         ikan -= n; nilaiIkan -= nilai;
         kolamIkan += n; kolamNilai += nilai;
         bunyi("siram");
@@ -569,7 +572,7 @@ public class MainActivity extends Activity {
     void ambilKolam(int mau) {
         if (kolamIkan == 0) { kolamMenu("Kolam kosong, belum ada ikan."); return; }
         int n = Math.min(mau, kolamIkan);
-        int nilai = kolamNilai _ n / kolamIkan;
+        int nilai = kolamNilai * n / kolamIkan;
         kolamIkan -= n; kolamNilai -= nilai;
         ikan += n; nilaiIkan += nilai;
         bunyi("tarik_pancing");
@@ -584,14 +587,14 @@ public class MainActivity extends Activity {
 
     int nilaiSayur() {
         int t = 0;
-        for (int i = 1; i < 13; i++) t += tasSayur[i] _ hargaJual[i];
+        for (int i = 1; i < 13; i++) t += tasSayur[i] * hargaJual[i];
         return t;
     }
 
     void kotakMenu() {
         int total = totalSayur() + telur + susu + wol + ikan + jamur + permata;
-        int nilaiSemua = nilaiSayur() + telur _ 50 + susu _ 100 + wol _ 300 +
-            nilaiIkan + jamur _ 70 + nilaiTambang;
+        int nilaiSemua = nilaiSayur() + telur * 50 + susu * 100 + wol * 300 +
+            nilaiIkan + jamur * 70 + nilaiTambang;
         menu("Kotak pengiriman berisi " + kotak + " barang senilai " + nilaiKotak +
             ". Di tas ada " + total + " barang senilai " + nilaiSemua +
             ". Jual ke Juragan harganya lebih tinggi.",
@@ -816,7 +819,7 @@ public class MainActivity extends Activity {
             }},
             {"TEBANG KAYU", (Runnable) () -> {
                 if (kerja(30, 10)) {
-                    int dapat = 10 + (alatLevel[2] - 1) _ 5;
+                    int dapat = 10 + (alatLevel[2] - 1) * 5;
                     kayu += dapat; bunyi("tebangkayu");
                     hutan("Dapat " + dapat + " kayu. Kayu sekarang " + kayu + ".");
                 }
@@ -877,16 +880,16 @@ public class MainActivity extends Activity {
         int r = acak.nextInt(100);
         String dapat; int harga;
         if (lantai <= 3) {
-            if (r < 45) { dapat = "bijih tembaga"; harga = 80 + lantai _ 20; bijih++; }
+            if (r < 45) { dapat = "bijih tembaga"; harga = 80 + lantai * 20; bijih++; }
             else if (r < 55) { dapat = "bijih perak"; harga = 200; bijih++; }
             else { dapat = "batu biasa"; harga = 0; }
         } else if (lantai <= 6) {
-            if (r < 35) { dapat = "bijih perak"; harga = 250 + lantai _ 20; bijih++; }
+            if (r < 35) { dapat = "bijih perak"; harga = 250 + lantai * 20; bijih++; }
             else if (r < 50) { dapat = "bijih tembaga"; harga = 120; bijih++; }
             else if (r < 58) { dapat = "bijih emas"; harga = 500; bijih++; }
             else { dapat = "batu biasa"; harga = 0; }
         } else if (lantai <= 8) {
-            if (r < 30) { dapat = "bijih emas"; harga = 600 + lantai _ 50; bijih++; }
+            if (r < 30) { dapat = "bijih emas"; harga = 600 + lantai * 50; bijih++; }
             else if (r < 45) { dapat = "bijih perak"; harga = 300; bijih++; }
             else if (r < 52) { dapat = "permata merah"; harga = 1000; permata++; }
             else { dapat = "batu biasa"; harga = 0; }
@@ -901,7 +904,7 @@ public class MainActivity extends Activity {
             else if (r < 50) { dapat = "bijih emas"; harga = 1000; bijih++; }
             else { dapat = "batu biasa"; harga = 0; }
         }
-        if (harga > 0) harga += (alatLevel[3] - 1) _ 50;
+        if (harga > 0) harga += (alatLevel[3] - 1) * 50;
         nilaiTambang += harga;
         if (harga >= 1000) bunyi("naiklevel");
         tambang(lantai, "Kamu memukul batu di lantai " + lantai + ". Dapat " + dapat +
@@ -1018,17 +1021,17 @@ public class MainActivity extends Activity {
     }
 
     void juragan(String narasi) {
-        int nilaiSemua = nilaiSayur() + telur _ 50 + susu _ 100 + wol _ 300 +
-            nilaiIkan + jamur _ 70 + nilaiTambang + kayu _ 10;
+        int nilaiSemua = nilaiSayur() + telur * 50 + susu * 100 + wol * 300 +
+            nilaiIkan + jamur * 70 + nilaiTambang + kayu * 10;
         menu(narasi + " Juragan berkata: Mari, " + nama + ", duduk dulu. Kebunku banyak, sawahku luas, gudangku penuh. " +
             "Kalau kamu jual hasil panen, ikan, telur, susu, wol, jamur, kayu, dan hasil tambang ke saya, harganya saya naikkan 20 persen dari kotak pengiriman, dan langsung dibayar tunai. " +
             "Saya juga jual benih padi, pakan, kayu, dan bijih. Kalau mau, kamu juga bisa kerja di sawah atau kebun saya. " +
             "Uang kamu " + uang + ". Semua barang di tas nilainya " + nilaiSemua +
-            ", kalau dijual ke saya jadi " + (nilaiSemua _ 120 / 100) + ".",
+            ", kalau dijual ke saya jadi " + (nilaiSemua * 120 / 100) + ".",
             new Object[][]{
                 {"JUAL SEMUA HASIL KE JURAGAN", (Runnable) this::jualSemuaKeJuragan},
                 {"JUAL SAYUR BUAH DAN PADI KE JURAGAN", (Runnable) () -> {
-                    int n = totalSayur(), v = nilaiSayur() _ 120 / 100;
+                    int n = totalSayur(), v = nilaiSayur() * 120 / 100;
                     if (n == 0) { juragan("Juragan berkata: Kamu belum bawa hasil panen."); return; }
                     tasSayur = new int[13]; uang += v;
                     bunyi("suara_pembayaran"); simpan();
@@ -1036,7 +1039,7 @@ public class MainActivity extends Activity {
                 }},
                 {"JUAL IKAN KE JURAGAN", (Runnable) () -> {
                     if (ikan == 0) { juragan("Juragan berkata: Ikannya mana? Ambil dulu dari kolam atau memancing."); return; }
-                    int n = ikan, v = nilaiIkan _ 120 / 100;
+                    int n = ikan, v = nilaiIkan * 120 / 100;
                     ikan = 0; nilaiIkan = 0; uang += v;
                     bunyi("suara_pembayaran"); simpan();
                     juragan("Juragan membeli " + n + " ikanmu seharga " + v + ". Uang kamu sekarang " + uang + ".");
@@ -1063,10 +1066,10 @@ public class MainActivity extends Activity {
     }
 
     void jualSemuaKeJuragan() {
-        int nilai = nilaiSayur() + telur _ 50 + susu _ 100 + wol _ 300 +
-            nilaiIkan + jamur _ 70 + nilaiTambang + kayu _ 10;
+        int nilai = nilaiSayur() + telur * 50 + susu * 100 + wol * 300 +
+            nilaiIkan + jamur * 70 + nilaiTambang + kayu * 10;
         if (nilai == 0) { juragan("Juragan berkata: Tasmu kosong, belum ada yang bisa saya beli."); return; }
-        int bayar = nilai _ 120 / 100;
+        int bayar = nilai * 120 / 100;
         tasSayur = new int[13];
         telur = 0; susu = 0; wol = 0; ikan = 0; nilaiIkan = 0;
         jamur = 0; permata = 0; nilaiTambang = 0; kayu = 0;
@@ -1192,8 +1195,8 @@ public class MainActivity extends Activity {
 
     void upgradeAlat(int i) {
         if (alatLevel[i] >= 3) { pandaiBesi(); bicara(alatNama[i] + " sudah level paling tinggi."); return; }
-        int butuhUang = alatLevel[i] _ 500;
-        int butuhBijih = alatLevel[i] _ 5;
+        int butuhUang = alatLevel[i] * 500;
+        int butuhBijih = alatLevel[i] * 5;
         if (uang < butuhUang || bijih < butuhBijih) {
             pandaiBesi();
             bicara("Belum cukup untuk " + alatNama[i] + ". Butuh uang " + butuhUang +
@@ -1509,3 +1512,4 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 }
+```
