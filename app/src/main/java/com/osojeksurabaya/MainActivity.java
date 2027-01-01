@@ -6,7 +6,7 @@ import android.speech.tts.TextToSpeech;import android.view.View;
 import android.widget.*;import java.util.*;
 public class MainActivity extends Activity{
 LinearLayout L;TextView T;TextToSpeech S;Handler H=new Handler();
-Random R=new Random();MediaPlayer latar,efek,mesin;String latarNow="";
+Random acak=new Random();MediaPlayer latar,efek,mesin;String latarNow="";
 String nK="Imam",nI="Belum menikah",nKu="Mpus",wanita="Putri";
 String nSw="Swalayan Joyoboyo",nToko="Toko Serbaguna Joyoboyo",nSp="SPBU Joyoboyo";
 String nA1="Raka",nA2="Nara",kend="Motor Bebek",tuj="",pen="",jenis="Penumpang Biasa";
@@ -36,7 +36,7 @@ String[][] motorL={{"Honda BeAT","Matik","0","90","1000000"},{"Honda Scoopy","Ma
 String[][] mobilL={{"Daihatsu Ayla","Mobil","6","160","8000000"},{"Toyota Agya","Mobil","6","160","8500000"},{"Honda Brio","Mobil","6","170","10000000"},{"Daihatsu Sigra","Mobil","6","160","9000000"},{"Toyota Calya","Mobil","6","160","9500000"},{"Toyota Avanza","Mobil","6","180","15000000"},{"Daihatsu Xenia","Mobil","6","180","14000000"},{"Suzuki Ertiga","Mobil","6","180","15000000"},{"Toyota Rush","Mobil","6","190","18000000"},{"Daihatsu Terios","Mobil","6","190","17000000"},{"Toyota Innova","Mobil","6","200","22000000"},{"Toyota Fortuner","Mobil","6","220","30000000"},{"Mitsubishi Pajero Sport","Mobil","6","220","30000000"}};
 protected void onCreate(Bundle b){super.onCreate(b);muat();
 String[] wn={"Putri","Ayu","Intan","Nabila","Sinta","Rahma","Diah","Laras","Wulan","Fitri"};
-if(wanita.equals("Putri"))wanita=wn[R.nextInt(wn.length)];
+if(wanita.equals("Putri"))wanita=wn[acak.nextInt(wn.length)];
 ScrollView g=new ScrollView(this);L=new LinearLayout(this);
 L.setOrientation(1);L.setPadding(40,40,40,40);
 T=new TextView(this);T.setTextSize(20);L.addView(T);g.addView(L);setContentView(g);
@@ -70,7 +70,7 @@ void tWkt(int m){men+=m;while(men>=60){men-=60;jam++;
 lapar=Math.max(0,lapar-4);stam=Math.max(0,stam-3);
 if(jam>=24){jam-=24;hariBaru();}}simpan();}
 void hariBaru(){hari++;tgl++;if(tgl>30){tgl=1;bulan++;if(bulan>11){bulan=0;tahun++;}}
-hujan=R.nextInt(3)==2;
+hujan=acak.nextInt(3)==2;
 if(hamil&&!mauLahir){hariHamil++;if(hariHamil>=30)mauLahir=true;}}
 boolean adaDi(String n,String[][] d){for(String[] x:d)if(x[0].equals(n))return true;return false;}
 String model(String n){for(String[] x:pria)if(x[0].equals(n))return x[2];
@@ -163,7 +163,7 @@ say("Mas "+nK+" dan "+nI+" di tempat tidur, pintu kamar ditutup. "+
 "Keduanya bermesraan sebagai suami istri. Lampu dimatikan. Tunggu 1 menit.");
 H.postDelayed(()->{tWkt(60);stam=Math.max(0,stam-10);
 lapar=Math.max(0,lapar-5);String kabar="";
-if(!hamil&&jmlAnak<2&&R.nextInt(100)<40){hamil=true;hariHamil=0;
+if(!hamil&&jmlAnak<2&&acak.nextInt(100)<40){hamil=true;hariHamil=0;
 kabar=" Beberapa hari kemudian "+nI+" mual mual. Ternyata istri hamil. "+
 "Selamat Mas "+nK+" mau jadi bapak. Hamilnya 30 hari, jelang 1 bulan istri akan melahirkan.";}
 simpan();kamar();say("Satu jam kemudian keduanya istirahat. "+jamTxt()+"."+kabar);},60000);}
@@ -171,7 +171,7 @@ void keRS(){kosong();latar(R.raw.suarajalanraya,"jalan");
 say("Sampai di RS William Booth Jalan Citarum nomor 5. "+nI+
 " masuk ruang bersalin. Mas "+nK+" menunggu di luar. Tunggu 1 menit.");
 H.postDelayed(()->{jmlAnak++;hamil=false;mauLahir=false;hariHamil=0;
-efek(R.raw.suaramenikah);String kel=R.nextBoolean()?"laki laki":"perempuan";
+efek(R.raw.suaramenikah);String kel=acak.nextBoolean()?"laki laki":"perempuan";
 String nama=jmlAnak==1?nA1:nA2;simpan();kosong();
 say("Selamat, anaknya lahir sehat, "+kel+", namanya "+nama+". Anak ke "+jmlAnak+".");
 btn("Pulang ke Rumah Bawa Istri dan Anak",v->rumah());},60000);}
@@ -366,11 +366,11 @@ calon=!luarKota&&!menikah&&orderSejak>=3;
 String[] nama={"Budi","Sari","Agus","Rina","Dewi","Joko","Ani","Rudi","Maya","Eko"};
 String[] jenisL={"Anak Sekolah","Mahasiswa","Orang Kantoran Buru-Buru",
 "Ibu-Ibu Bawa Belanjaan","Orang Tua","Turis","Penumpang Biasa"};
-pen=calon?wanita:nama[R.nextInt(nama.length)];
-jenis=calon?"Penumpang Wanita Spesial":luarKota?"Penumpang Biasa":jenisL[R.nextInt(jenisL.length)];
-if(luarKota){String[] t=luar[R.nextInt(luar.length)];
+pen=calon?wanita:nama[acak.nextInt(nama.length)];
+jenis=calon?"Penumpang Wanita Spesial":luarKota?"Penumpang Biasa":jenisL[acak.nextInt(jenisL.length)];
+if(luarKota){String[] t=luar[acak.nextInt(luar.length)];
 tuj=t[0];jarak=Integer.parseInt(t[1]);}
-else{tuj=lokasiKota[R.nextInt(lokasiKota.length)];
+else{tuj=lokasiKota[acak.nextInt(lokasiKota.length)];
 jarak=2+Math.abs(tuj.hashCode())%13;}
 tarif=jarak*(mobil?5000:3000);
 if(jenis.equals("Anak Sekolah"))tarif=tarif*70/100;
@@ -422,7 +422,7 @@ void ngobrol(){if(calon&&!menikah){cinta=Math.min(100,cinta+5);
 String[] ob={"Dia tersenyum, enak ya diantar sama Mas.","Dia cerita pekerjaannya.",
 "Dia tertawa dengar cerita Mas.","Dia bilang kalau order lagi maunya sama Mas.",
 "Dia tanya Mas tinggal di mana.","Dia bilang Mas orangnya sabar ya."};
-say(ob[R.nextInt(ob.length)]+" Hatinya "+
+say(ob[acak.nextInt(ob.length)]+" Hatinya "+
 (cinta>=100?"merah":cinta>=30?"pink":"putih")+", rasa cinta "+cinta+".");}
 else if(jenis.equals("Turis"))say("Turis tanya wisata Surabaya.");
 else if(jenis.equals("Orang Kantoran Buru-Buru"))say("Cepat ya Mas, ada rapat.");
@@ -434,17 +434,17 @@ tWkt(5);jarak--; // dipotong 1 kilo, dalam kota dan luar kota sama
 bensin=Math.max(0,bensin-1);kondisi=Math.max(0,kondisi-1);
 stam=Math.max(0,stam-1);
 if(jarak<=0){sampai();return;}
-if(tuj.contains("Pacitan")&&jarak<=85&&R.nextInt(100)<40){
-tantang=R.nextBoolean()?"kiri":"kanan";
+if(tuj.contains("Pacitan")&&jarak<=85&&acak.nextInt(100)<40){
+tantang=acak.nextBoolean()?"kiri":"kanan";
 say("Waspada, dari Trenggalek ke Pacitan "+
-(R.nextBoolean()?"jalan naik, tanjakan curam":"jalan turun, turunan curam")+
+(acak.nextBoolean()?"jalan naik, tanjakan curam":"jalan turun, turunan curam")+
 " dan berbelok belok. Tikungan tajam ke "+tantang+
 ". Belok "+tantang+" dulu baru Gas. Sisa "+jarak+" kilometer.");
 jalan2();return;}
-int k=R.nextInt(20);
+int k=acak.nextInt(20);
 if(k==0){String[] r={"mobil mogok","pohon tumbang","gerobak bakso","truk parkir",
 "jalan berlubang besar","kucing menyeberang","becak berhenti","tumpukan pasir"};
-say("Hati hati, di depan ada "+r[R.nextInt(r.length)]+". Pelan pelan. Sisa "+jarak+" kilometer.");
+say("Hati hati, di depan ada "+r[acak.nextInt(r.length)]+". Pelan pelan. Sisa "+jarak+" kilometer.");
 jalan2();return;}
 if(k==1){kosong();stopMesin();mesinNyala=false;
 say("Lampu merah. Berhenti, tunggu hijau.");
