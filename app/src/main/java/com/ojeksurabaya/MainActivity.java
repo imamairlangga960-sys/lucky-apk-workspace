@@ -1,11 +1,13 @@
 package com.ojeksurabaya;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,10 +23,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     Random acak = new Random();
     Handler handler = new Handler();
 
-    // Data pemain
+    // Data pemain dan pengaturan
     String namaPemain = "Pemain";
+    String namaRumah = "Rumah Jalan Bumi Arjo";
+    int volumeNarator = 50;
+    int kecepatanNarator = 25;
     int uang = 50000;
-    int bensin = 5; // liter
+    int bensin = 5;
     int bintang = 3;
     int hari = 1;
     int jam = 6;
@@ -36,13 +41,16 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     int hitungWanitaSering = 0;
     String namaWanitaSering = "";
 
-    // Kendaraan: nama, kecepatan maksimal, harga
+    // Kendaraan
     String kendaraanDipakai = "Motor Bebek Tua";
     int kecepatanMaksDipakai = 80;
     boolean pakaiMobil = false;
+    boolean kendaraanManual = true;
     ArrayList<String> garasi = new ArrayList<>();
 
-    // Orderan
+    // Orderan dan lokasi
+    String lokasiSekarang = "Terminal Joyoboyo";
+    boolean orderPulangKosong = false;
     String namaPenumpang = "";
     String jenisPenumpang = "";
     String tujuan = "";
@@ -52,6 +60,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     // Kemudi
     int kecepatan = 0;
+    int gigi = 0;
     int sisaMeter = 0;
     boolean gasTerkunci = false;
     long waktuTekanGas = 0;
@@ -74,7 +83,21 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         "Ciputra World|8", "Grand City|7", "Delta Plaza|7", "Pasar Keputran|5",
         "Pasar Pucang|5", "SMA Negeri 5 Surabaya|5", "SMA Negeri 2 Surabaya|6",
         "SMP Negeri 1 Surabaya|6", "SMK Negeri 5 Surabaya|8", "Rungkut|11",
-        "Wiyung|9", "Benowo|16", "Tandes|11", "Perak|14", "Gubeng|7", "Wonokromo|2"
+        "Wiyung|9", "Benowo|16", "Tandes|11", "Perak|14", "Gubeng|7", "Wonokromo|2",
+        "Terminal Bratang|5", "Pasar DTC Wonokromo|2", "Stasiun Wonokromo|2",
+        "Universitas Kristen Petra|8", "Untag Semolowaru|9", "PENS Sukolilo|11",
+        "Rumah Sakit Siloam|7", "Rumah Sakit Darmo|4", "Taman Flora Bratang|5",
+        "Monumen Kapal Selam|7", "Jembatan Merah|9", "Kembang Jepun|9",
+        "Masjid Cheng Ho|6", "Klenteng Sanggar Agung Kenjeran|16",
+        "Hutan Mangrove Wonorejo|13", "Jalan Tunjungan|6", "Balai Kota Surabaya|7",
+        "Polda Jawa Timur|8", "Gunung Anyar|12", "Mulyosari|12", "Pakuwon City|14",
+        "Graha Famili|13", "Lakarsantri|13", "Pakal|17", "Asemrowo|12",
+        "Krembangan|11", "Semampir|12", "Tambaksari|10", "Wonocolo|5",
+        "Gayungan|6", "Jambangan|5", "Karang Pilang|8", "Dukuh Pakis|7",
+        "Sawahan|6", "Tegalsari|6", "Genteng|7", "Bubutan|8", "Simokerto|9",
+        "Pabean Cantian|10", "Pasar Blauran|7", "Pasar Kapasan|9", "Pasar Krampung|10",
+        "Pasar Simo|9", "ITC Surabaya|8", "BG Junction|8", "Trans Icon Mall|7",
+        "East Coast Center|14", "Food Junction Grand Pakuwon|16"
     };
 
     String[] terminalLuarKota = {
@@ -111,25 +134,59 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         ScrollView scroll = new ScrollView(this);
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(30,30,30,30);
+        layout.setPadding(30, 30, 30, 30);
         scroll.addView(layout);
         setContentView(scroll);
+        muatProfil();
         menuUtama();
     }
 
     public void onInit(int status) {
         if (status == TextToSpeech.SUCCESS) {
-            tts.setLanguage(new Locale("id","ID"));
-            bicara("Selamat datang di OS Ojek Surabaya. Kamu tinggal di Jalan Bumi Arjo, Joyoboyo. Pangkalannya di Terminal Joyoboyo.");
+            tts.setLanguage(new Locale("id", "ID"));
+            bicara("Selamat datang di OS Ojek Surabaya, " + namaPemain + ". Kamu tinggal di " + namaRumah + ". Pangkalannya di Terminal Joyoboyo.");
         }
     }
 
     void bicara(String teks) {
-        if (tts != null) tts.speak(teks, TextToSpeech.QUEUE_FLUSH, null, null);
-        if (teksStatus != null) teksStatus.setText(teks + "\n\nUang: Rp" + uang + " | Bensin: " + bensin + " liter | Bintang: " + bintang + " | Hari ke-" + hari + " jam " + jam + ".00\nKendaraan: " + kendaraanDipakai);
+        if (tts != null) {
+            tts.setSpeechRate(kecepatanNarator / 25.0f);
+            Bundle params = new Bundle();
+            float vol = volumeNarator / 100.0f;
+            if (vol > 1.0f) vol = 1.0f;
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol);
+            tts.speak(teks, TextToSpeech.QUEUE_FLUSH, params, null);
+        }
+        if (teksStatus != null) teksStatus.setText(teks
+            + "\n\nUang: Rp" + uang + " | Bensin: " + bensin + " liter | Bintang: " + bintang
+            + " | Hari ke-" + hari + " jam " + jam + ".00\nKendaraan: " + kendaraanDipakai
+            + "\nLokasi: " + lokasiSekarang);
     }
 
-    void bersih() { layout.removeAllViews(); teksStatus = new TextView(this); teksStatus.setTextSize(18); layout.addView(teksStatus); }
+    void simpanProfil() {
+        SharedPreferences sp = getSharedPreferences("os_ojek", MODE_PRIVATE);
+        SharedPreferences.Editor e = sp.edit();
+        e.putString("namaPemain", namaPemain);
+        e.putString("namaRumah", namaRumah);
+        e.putInt("volumeNarator", volumeNarator);
+        e.putInt("kecepatanNarator", kecepatanNarator);
+        e.apply();
+    }
+
+    void muatProfil() {
+        SharedPreferences sp = getSharedPreferences("os_ojek", MODE_PRIVATE);
+        namaPemain = sp.getString("namaPemain", "Pemain");
+        namaRumah = sp.getString("namaRumah", "Rumah Jalan Bumi Arjo");
+        volumeNarator = sp.getInt("volumeNarator", 50);
+        kecepatanNarator = sp.getInt("kecepatanNarator", 25);
+    }
+
+    void bersih() {
+        layout.removeAllViews();
+        teksStatus = new TextView(this);
+        teksStatus.setTextSize(18);
+        layout.addView(teksStatus);
+    }
 
     void tombol(String teks, View.OnClickListener aksi) {
         Button b = new Button(this);
@@ -139,29 +196,92 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         layout.addView(b);
     }
 
+    String pilih(String[] daftar) { return daftar[acak.nextInt(daftar.length)]; }
+
     void menuUtama() {
         bersih();
         bicara("Menu utama OS Ojek Surabaya.");
-        tombol("Masuk Rumah Jalan Bumi Arjo", v -> menuRumah());
-        tombol("Pergi ke Pangkalan Terminal Joyoboyo", v -> menuPangkalan());
+        tombol("Masuk " + namaRumah, v -> menuRumah());
+        tombol("Pergi ke Pangkalan " + lokasiSekarang, v -> menuPangkalan());
         tombol("Toko Swalayan", v -> menuSwalayan());
         tombol("Warung Sederhana Jawa Timur", v -> menuWarung());
         tombol("SPBU", v -> menuSpbu());
         tombol("Showroom Motor dan Mobil", v -> menuShowroom());
         tombol("Toko Serbaguna", v -> menuSerbaguna());
         tombol("Lihat Status", v -> { bersih(); bicara(statusLengkap()); tombol("Kembali", x -> menuUtama()); });
+        tombol("Pengaturan", v -> menuPengaturan());
         tombol("Keluar Aplikasi", v -> finish());
     }
 
     String statusLengkap() {
-        String s = "Nama " + namaPemain + ". Uang " + uang + " rupiah. Bensin " + bensin + " liter. Bintang " + bintang + ". Hari ke " + hari + ". Kendaraan dipakai " + kendaraanDipakai + ". Di garasi ada " + garasi.toString() + ".";
+        String s = "Nama " + namaPemain + ". Rumah " + namaRumah + ". Uang " + uang
+            + " rupiah. Bensin " + bensin + " liter. Bintang " + bintang + ". Hari ke " + hari
+            + ". Kendaraan dipakai " + kendaraanDipakai + ". Di garasi ada " + garasi.toString()
+            + ". Lokasi sekarang " + lokasiSekarang + ".";
         if (sudahMenikah) s += " Sudah menikah dengan " + namaIstri + ", tinggal di rumahmu.";
         return s;
     }
 
+    void menuPengaturan() {
+        bersih();
+        bicara("Menu pengaturan. Nama pemain " + namaPemain + ". Nama rumah " + namaRumah
+            + ". Volume narator " + volumeNarator + " persen. Kecepatan narator " + kecepatanNarator + ".");
+        tombol("Kembali", v -> menuUtama());
+
+        TextView labelNama = new TextView(this);
+        labelNama.setText("Nama karakter pemain:");
+        labelNama.setTextSize(18);
+        layout.addView(labelNama);
+        EditText editNama = new EditText(this);
+        editNama.setText(namaPemain);
+        editNama.setTextSize(18);
+        layout.addView(editNama);
+
+        TextView labelRumah = new TextView(this);
+        labelRumah.setText("Nama rumah tempat tinggal:");
+        labelRumah.setTextSize(18);
+        layout.addView(labelRumah);
+        EditText editRumah = new EditText(this);
+        editRumah.setText(namaRumah);
+        editRumah.setTextSize(18);
+        layout.addView(editRumah);
+
+        tombol("Simpan Profil", v -> {
+            namaPemain = editNama.getText().toString();
+            namaRumah = editRumah.getText().toString();
+            simpanProfil();
+            menuPengaturan();
+            bicara("Profil disimpan. Nama pemain " + namaPemain + ". Nama rumah " + namaRumah + ".");
+        });
+        tombol("Volume Narator Tambah 10, Sekarang " + volumeNarator + " Persen", v -> {
+            if (volumeNarator < 150) volumeNarator += 10;
+            simpanProfil(); menuPengaturan();
+            bicara("Volume narator " + volumeNarator + " persen.");
+        });
+        tombol("Volume Narator Kurang 10, Sekarang " + volumeNarator + " Persen", v -> {
+            if (volumeNarator > 0) volumeNarator -= 10;
+            simpanProfil(); menuPengaturan();
+            bicara("Volume narator " + volumeNarator + " persen.");
+        });
+        tombol("Kecepatan Narator Tambah 5, Sekarang " + kecepatanNarator, v -> {
+            if (kecepatanNarator < 50) kecepatanNarator += 5;
+            simpanProfil(); menuPengaturan();
+            bicara("Kecepatan narator " + kecepatanNarator + ". Begini bunyinya.");
+        });
+        tombol("Kecepatan Narator Kurang 5, Sekarang " + kecepatanNarator, v -> {
+            if (kecepatanNarator > 5) kecepatanNarator -= 5;
+            simpanProfil(); menuPengaturan();
+            bicara("Kecepatan narator " + kecepatanNarator + ". Begini bunyinya.");
+        });
+        tombol("Tes Suara Narator", v -> bicara("Halo " + namaPemain + ", selamat datang di " + namaRumah
+            + ". Volume narator " + volumeNarator + " persen, kecepatan narator " + kecepatanNarator + "."));
+    }
+
     void menuRumah() {
         bersih();
-        String sambutan = sudahMenikah ? "Kamu pulang ke rumah. " + namaIstri + " menyambutmu di pintu." : "Kamu di dalam rumah Jalan Bumi Arjo.";
+        String sambutan = sudahMenikah
+            ? "Kamu pulang ke " + namaRumah + ". " + namaIstri + " menyambutmu di pintu."
+            : "Kamu di dalam " + namaRumah + ".";
         bicara(sambutan);
         tombol("Kembali", v -> menuUtama());
         tombol("Kamar Tidur", v -> kamarTidur());
@@ -173,9 +293,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     void kamarTidur() {
         bersih();
-        bicara(punyaSpringBed ? "Kamar tidur. Ada spring bed empuk." : "Kamar tidur. Hanya ada tempat tidur lipat. Kalau ingin spring bed, beli di toko serbaguna.");
+        bicara(punyaSpringBed ? "Kamar tidur. Ada spring bed empuk."
+            : "Kamar tidur. Hanya ada tempat tidur lipat. Kalau ingin spring bed, beli di toko serbaguna.");
         tombol("Kembali", v -> menuRumah());
-        tombol("Tidur, Ganti Hari", v -> { hari++; jam = 6; bicara("Kamu tidur nyenyak. Sekarang hari ke " + hari + ", jam 6 pagi."); menuRumah(); });
+        tombol("Tidur, Ganti Hari", v -> { hari++; jam = 6; menuRumah(); bicara("Kamu tidur nyenyak. Sekarang hari ke " + hari + ", jam 6 pagi."); });
     }
 
     void kamarMandi() {
@@ -188,9 +309,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     void dapur() {
         bersih();
-        bicara("Dapur. Ada kompor tungku, wajan satu, spatula satu, dan " + (punyaKulkas2 ? "kulkas dua pintu." : "kulkas satu pintu."));
+        bicara("Dapur. Ada kompor tungku, wajan satu, spatula satu, dan "
+            + (punyaKulkas2 ? "kulkas dua pintu." : "kulkas satu pintu."));
         tombol("Kembali", v -> menuRumah());
-        tombol("Masak Nasi dan Telur", v -> bicara(sudahMenikah ? namaIstri + " memasak untukmu. Kalian makan bersama." : "Kamu masak nasi dan telur goreng pakai wajan dan spatula."));
+        tombol("Masak Nasi dan Telur", v -> bicara(sudahMenikah
+            ? namaIstri + " memasak untukmu. Kalian makan bersama."
+            : "Kamu masak nasi dan telur goreng pakai wajan dan spatula."));
         tombol("Buka Kulkas", v -> bicara("Di kulkas ada telur, sayur, dan air minum dingin."));
     }
 
@@ -204,26 +328,44 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     void garasiMenu() {
         bersih();
-        bicara("Garasi. Kendaraanmu: " + garasi.toString() + ". Yang dipakai sekarang " + kendaraanDipakai + ". Ingat, taruh kendaraan di garasi sebelum masuk rumah.");
+        bicara("Garasi. Kendaraanmu: " + garasi.toString() + ". Yang dipakai sekarang " + kendaraanDipakai
+            + ". Ingat, taruh kendaraan di garasi sebelum masuk rumah.");
         tombol("Kembali", v -> menuRumah());
         for (String k : garasi) {
             tombol("Pakai " + k, v -> {
                 kendaraanDipakai = k;
                 pakaiMobil = k.contains("Mobil");
-                kecepatanMaksDipakai = k.contains("Besar") ? 140 : k.contains("Matic") ? 110 : k.contains("Mobil Bagus") ? 220 : k.contains("Mobil") ? 160 : 80;
-                bicara("Sekarang kamu pakai " + k + ". Kecepatan maksimal " + kecepatanMaksDipakai + " kilometer per jam.");
+                kendaraanManual = !k.contains("Matic");
+                kecepatanMaksDipakai = k.contains("Besar") ? 140
+                    : k.contains("Matic") ? 110
+                    : k.contains("Mobil Bagus") ? 220
+                    : k.contains("Mobil") ? 160 : 80;
                 garasiMenu();
+                bicara("Sekarang kamu pakai " + k + ". Kecepatan maksimal " + kecepatanMaksDipakai
+                    + " kilometer per jam." + (kendaraanManual ? " Kendaraan manual, ada giginya." : " Matic, tanpa gigi."));
             });
         }
     }
 
     void menuPangkalan() {
         bersih();
-        bicara("Kamu di pangkalan Terminal Joyoboyo. Menunggu orderan.");
+        bicara("Kamu sekarang berada di " + lokasiSekarang + ". Menunggu orderan di sini.");
         tombol("Kembali", v -> menuUtama());
-        tombol("Terima Orderan Dalam Kota", v -> buatOrderan(false));
-        tombol("Terima Orderan Luar Kota ke Terminal", v -> buatOrderan(true));
-        tombol("Pulang ke Rumah", v -> menuRumah());
+        tombol("Cari Orderan di " + lokasiSekarang, v -> buatOrderan(false));
+        tombol("Cari Orderan Luar Kota ke Terminal", v -> buatOrderan(true));
+        if (!lokasiSekarang.equals("Terminal Joyoboyo")) {
+            tombol("Pulang Kosong ke Terminal Joyoboyo", v -> pulangKosong());
+        }
+        tombol("Pulang ke " + namaRumah, v -> { lokasiSekarang = "Terminal Joyoboyo"; menuRumah(); });
+    }
+
+    void pulangKosong() {
+        orderPulangKosong = true;
+        namaPenumpang = "";
+        tujuan = "Terminal Joyoboyo";
+        jarakKm = 30;
+        ongkos = 0;
+        mulaiMengemudi();
     }
 
     void buatOrderan(boolean luarKota) {
@@ -238,88 +380,148 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         String data = luarKota ? pilih(terminalLuarKota) : pilih(alamatSurabaya);
         tujuan = data.split("\\|")[0];
+        if (tujuan.equals(lokasiSekarang)) tujuan = "Terminal Joyoboyo";
         jarakKm = Integer.parseInt(data.split("\\|")[1]);
+        if (!lokasiSekarang.equals("Terminal Joyoboyo") && !luarKota) jarakKm = jarakKm + 30;
         ongkos = 7000 + jarakKm * 2500;
         if (jenis == 1 || jenis == 2) ongkos = ongkos * 8 / 10;
         if (pakaiMobil) ongkos = ongkos * 2;
         if (jam >= 19) ongkos = ongkos * 12 / 10;
 
         bersih();
-        bicara((luarKota ? "Orderan luar kota. " : "Orderan masuk. ") + "Penumpang " + jenisPenumpang + ", namanya " + namaPenumpang + ", mau ke " + tujuan + ". Jarak " + jarakKm + " kilometer, ongkos " + ongkos + " rupiah. Terima atau tolak?");
+        bicara((luarKota ? "Orderan luar kota. " : "Orderan masuk. ")
+            + "Jemput di " + lokasiSekarang + ". Penumpang " + jenisPenumpang
+            + ", namanya " + namaPenumpang + ", mau ke " + tujuan
+            + ". Jarak " + jarakKm + " kilometer, ongkos " + ongkos + " rupiah. Terima atau tolak?");
         tombol("Terima Orderan", v -> mulaiMengemudi());
-        tombol("Tolak Orderan", v -> { bicara("Orderan ditolak."); menuPangkalan(); });
+        tombol("Tolak Orderan", v -> menuPangkalan());
         tombol("Kembali", v -> menuPangkalan());
     }
-
-    String pilih(String[] daftar) { return daftar[acak.nextInt(daftar.length)]; }
 
     void mulaiMengemudi() {
         if (bensin <= 0) { bicara("Bensin habis. Isi dulu di SPBU."); menuSpbu(); return; }
         sedangMengemudi = true;
-        kecepatan = 0; gasTerkunci = false; adaRintangan = false;
+        kecepatan = 0; gigi = 0; gasTerkunci = false; adaRintangan = false;
         lampuMerah = false; palangKeretaTurun = false;
-        sisaMeter = jarakKm * 1000;
-        if (sisaMeter > 5000) sisaMeter = 5000; // perjalanan dipersingkat supaya tidak terlalu lama
+        if (jarakKm <= 20) {
+            sisaMeter = jarakKm * 1000;
+            if (sisaMeter < 3000) sisaMeter = 3000;
+        } else {
+            sisaMeter = 15000 + jarakKm * 100;
+        }
         menuKemudi();
-        bicara("Berangkat ke " + tujuan + " naik " + kendaraanDipakai + ". Tekan gas untuk jalan. Tekan gas dua kali untuk mengunci gas.");
+        bicara("Berangkat ke " + tujuan + " naik " + kendaraanDipakai
+            + (kendaraanManual ? ". Masuk gigi 1, tekan gas untuk jalan." : ". Tekan gas untuk jalan.")
+            + " Tekan gas dua kali untuk mengunci gas. Jarak " + jarakKm + " kilometer.");
         handler.postDelayed(this::jalanTerus, 1000);
     }
 
     void menuKemudi() {
         bersih();
-        bicara("Kemudi " + kendaraanDipakai + ". Kecepatan " + kecepatan + " kilometer per jam. Sisa jarak " + sisaMeter + " meter.");
+        teksStatus.setText("Kemudi " + kendaraanDipakai
+            + "\nKecepatan: " + kecepatan + " km per jam"
+            + (kendaraanManual ? "\nGigi: " + (gigi == 0 ? "Netral" : gigi) : "\nMatic, tanpa gigi")
+            + "\nSisa jarak: " + sisaMeter + " meter"
+            + "\nTujuan: " + tujuan
+            + "\nUang: Rp" + uang + " | Bensin: " + bensin + " liter");
         tombol("Gas", v -> tekanGas());
-        tombol("Rem", v -> { kecepatan = 0; gasTerkunci = false; bicara("Rem. Kendaraan berhenti."); menuKemudi(); });
+        tombol("Rem", v -> {
+            kecepatan = 0; gasTerkunci = false; gigi = 0;
+            menuKemudi();
+            bicara("Rem. Kendaraan berhenti. Gigi netral.");
+        });
         tombol("Belok Kiri", v -> belok("kiri"));
         tombol("Belok Kanan", v -> belok("kanan"));
         tombol("Klakson", v -> bicara("Tin tin."));
+    }
+
+    int hitungGigi() {
+        if (!kendaraanManual) return 0;
+        if (kecepatan <= 0) return 0;
+        if (kecepatan <= 20) return 1;
+        if (kecepatan <= 40) return 2;
+        if (kecepatan <= 60) return 3;
+        if (kecepatan <= 90) return 4;
+        return 5;
     }
 
     void tekanGas() {
         long sekarang = System.currentTimeMillis();
         if (sekarang - waktuTekanGas < 600) {
             gasTerkunci = !gasTerkunci;
-            bicara(gasTerkunci ? "Gas terkunci. Kendaraan otomatis berjalan maju." : "Gas tidak terkunci.");
+            if (gasTerkunci && kecepatan == 0) kecepatan = 20;
+            gigi = hitungGigi();
+            menuKemudi();
+            if (gasTerkunci) {
+                bicara("Gas terkunci. Kendaraan otomatis berjalan maju."
+                    + (kendaraanManual ? " Gigi " + gigi + "." : "")
+                    + " Kecepatan " + kecepatan + " kilometer per jam.");
+            } else {
+                bicara("Gas tidak terkunci. Kendaraan melambat.");
+            }
         } else {
             if (kecepatan < kecepatanMaksDipakai) kecepatan += 20;
-            bicara("Gas. Kecepatan " + kecepatan + " kilometer per jam.");
+            int gigiBaru = hitungGigi();
+            menuKemudi();
+            if (kendaraanManual && gigiBaru != gigi) {
+                gigi = gigiBaru;
+                bicara("Gas. Naik gigi " + gigi + ". Kecepatan " + kecepatan + " kilometer per jam.");
+            } else {
+                bicara("Gas. Kecepatan " + kecepatan + " kilometer per jam.");
+            }
         }
         waktuTekanGas = sekarang;
-        menuKemudi();
     }
 
     void belok(String arah) {
-        if (adaRintangan) {
-            adaRintangan = false;
-            bicara("Belok " + arah + ". Berhasil menghindari " + namaRintangan + ".");
-        } else {
-            bicara("Belok " + arah + ".");
-        }
+        boolean berhasil = adaRintangan;
+        String r = namaRintangan;
+        adaRintangan = false;
         menuKemudi();
+        bicara(berhasil ? "Belok " + arah + ". Berhasil menghindari " + r + "."
+                        : "Belok " + arah + ".");
     }
 
     void jalanTerus() {
         if (!sedangMengemudi) return;
-        if (gasTerkunci && kecepatan < 60) kecepatan += 10;
+
+        if (gasTerkunci && kecepatan < 100 && kecepatan < kecepatanMaksDipakai) {
+            kecepatan += 10;
+            int gigiBaru = hitungGigi();
+            if (kendaraanManual && gigiBaru != gigi && gigiBaru > 0) {
+                gigi = gigiBaru;
+                menuKemudi();
+                bicara("Gigi " + gigi + ". Kecepatan " + kecepatan
+                    + " kilometer per jam. Sisa jarak " + sisaMeter + " meter.");
+                handler.postDelayed(this::jalanTerus, 2500);
+                return;
+            }
+        }
 
         if (kecepatan > 0) {
             if (lampuMerah) {
                 sedangMengemudi = false;
                 uang -= 50000; if (bintang > 1) bintang--;
-                bicara("Kamu menerobos lampu merah. Ditilang polisi, denda 50 ribu rupiah. Bintang turun.");
-                menuPangkalan(); return;
+                bersih();
+                bicara("Kamu menerobos lampu merah. Ditilang polisi, denda 50 ribu rupiah. Bintang turun. Uang kamu sekarang " + uang + " rupiah.");
+                tombol("Cari Orderan di " + lokasiSekarang, v -> menuPangkalan());
+                return;
             }
             if (palangKeretaTurun) {
                 sedangMengemudi = false;
+                bersih();
                 bicara("Kamu menerobos palang kereta api. Berbahaya sekali. Orderan dibatalkan.");
-                menuPangkalan(); return;
+                tombol("Cari Orderan di " + lokasiSekarang, v -> menuPangkalan());
+                return;
             }
-            sisaMeter -= kecepatan * 5;
+            sisaMeter -= kecepatan * 3;
             if (adaRintangan) {
                 sedangMengemudi = false;
                 uang -= 30000; if (bintang > 1) bintang--;
-                bicara("Kamu menabrak " + namaRintangan + ". Kendaraan rusak, perbaikan 30 ribu rupiah. Penumpang kaget.");
-                menuPangkalan(); return;
+                bersih();
+                bicara("Kamu menabrak " + namaRintangan + ". Kendaraan rusak, perbaikan 30 ribu rupiah. Penumpang kaget. Uang kamu sekarang " + uang + " rupiah.");
+                tombol("Cari Orderan di " + lokasiSekarang, v -> menuPangkalan());
+                return;
             }
         }
 
@@ -328,56 +530,84 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         int kejadian = acak.nextInt(10);
         if (kecepatan > 0 && kejadian == 0 && !adaRintangan) {
             adaRintangan = true; namaRintangan = pilih(rintangan);
+            menuKemudi();
             bicara("Hati-hati, 50 meter di depan ada " + namaRintangan + ". Belok kanan atau belok kiri.");
-            menuKemudi();
         } else if (kejadian == 1 && !lampuMerah) {
-            lampuMerah = true; bicara("Di depan ada lampu merah, 50 meter lagi. Rem, berhenti.");
+            lampuMerah = true;
             menuKemudi();
-            handler.postDelayed(() -> { lampuMerah = false; if (sedangMengemudi) { bicara("Lampu hijau. Silakan jalan."); menuKemudi(); } }, 6000);
+            bicara("Di depan ada lampu merah, 50 meter lagi. Rem, berhenti.");
+            handler.postDelayed(() -> {
+                lampuMerah = false;
+                if (sedangMengemudi) { menuKemudi(); bicara("Lampu hijau. Silakan jalan."); }
+            }, 6000);
         } else if (kejadian == 2 && !palangKeretaTurun) {
-            palangKeretaTurun = true; bicara("Di depan ada rel kereta api. Palang pintu turun, bel berbunyi, kereta mau lewat. Berhenti, tunggu.");
+            palangKeretaTurun = true;
             menuKemudi();
-            handler.postDelayed(() -> { palangKeretaTurun = false; if (sedangMengemudi) { bicara("Kereta sudah lewat. Palang pintu naik. Silakan jalan."); menuKemudi(); } }, 8000);
+            bicara("Di depan ada rel kereta api. Palang pintu turun, bel berbunyi, kereta mau lewat. Berhenti, tunggu.");
+            handler.postDelayed(() -> {
+                palangKeretaTurun = false;
+                if (sedangMengemudi) { menuKemudi(); bicara("Kereta sudah lewat. Palang pintu naik. Silakan jalan."); }
+            }, 8000);
         } else if (kecepatan > 0) {
-            bicara("Kecepatan " + kecepatan + " kilometer per jam. Sisa jarak " + sisaMeter + " meter menuju " + tujuan + ".");
             menuKemudi();
+            bicara("Kecepatan " + kecepatan + " kilometer per jam"
+                + (kendaraanManual ? ", gigi " + gigi : "")
+                + ". Sisa jarak " + sisaMeter + " meter menuju " + tujuan + ".");
         }
         handler.postDelayed(this::jalanTerus, 2500);
     }
 
     void sampaiTujuan() {
-        sedangMengemudi = false; kecepatan = 0; gasTerkunci = false;
+        sedangMengemudi = false; kecepatan = 0; gigi = 0; gasTerkunci = false;
+        lokasiSekarang = tujuan;
+
+        if (orderPulangKosong) {
+            orderPulangKosong = false;
+            bersih();
+            bicara("Kamu sampai di Terminal Joyoboyo. Pulang kosong, tidak ada pembayaran. Uang kamu sekarang " + uang + " rupiah.");
+            tombol("Cari Orderan di Terminal Joyoboyo", v -> menuPangkalan());
+            tombol("Pulang ke " + namaRumah, v -> menuRumah());
+            return;
+        }
+
         int tip = acak.nextInt(3) == 0 ? 5000 : 0;
-        uang += ongkos + tip;
+        int totalBayar = ongkos + tip;
+        uang += totalBayar;
         bensin -= Math.max(1, jarakKm / 15);
         if (bensin < 0) bensin = 0;
         jam++; if (jam > 23) { jam = 6; hari++; }
 
-        String pesan = "Sampai di " + tujuan + ". " + namaPenumpang + " turun sendiri. Kamu langsung menerima uang " + ongkos + " rupiah";
-        if (tip > 0) pesan += ", ditambah tip " + tip + " rupiah";
-        pesan += ".";
+        String pesan = "Penumpang telah tiba sampai tujuan di " + tujuan + ". "
+            + namaPenumpang + " turun sendiri. Kamu menerima pembayaran " + ongkos + " rupiah";
+        if (tip > 0) pesan += ", ditambah tip " + tip + " rupiah, jadi total " + totalBayar + " rupiah";
+        pesan += ". Uang kamu sekarang " + uang + " rupiah. Kamu sekarang berada di " + lokasiSekarang + ".";
 
-        // Sistem jatuh cinta
         if (penumpangWanita && !sudahMenikah && jenisPenumpang.contains("dewasa")) {
             if (namaPenumpang.equals(namaWanitaSering)) hitungWanitaSering++;
             else { namaWanitaSering = namaPenumpang; hitungWanitaSering = 1; }
             if (hitungWanitaSering >= 3) {
                 bersih();
-                bicara(pesan + " Penumpangmu ini, " + namaWanitaSering + ", sering order sama kamu dan sering interaksi sama kamu. Dia jatuh cinta dan ingin mengajak menikah. Terima atau tolak?");
+                bicara(pesan + " Penumpangmu ini, " + namaWanitaSering
+                    + ", sering order sama kamu dan sering interaksi sama kamu. Dia jatuh cinta dan ingin mengajak menikah. Terima atau tolak?");
                 tombol("Terima, Menikah", v -> {
                     sudahMenikah = true; namaIstri = namaWanitaSering;
-                    bicara("Selamat, kamu menikah dengan " + namaIstri + ". Sekarang dia hidup di rumahmu di Jalan Bumi Arjo, selayaknya orang pada umumnya.");
+                    lokasiSekarang = "Terminal Joyoboyo";
                     menuRumah();
+                    bicara("Selamat, kamu menikah dengan " + namaIstri
+                        + ". Sekarang dia hidup di " + namaRumah + ", selayaknya orang pada umumnya.");
                 });
-                tombol("Tolak", v -> { hitungWanitaSering = 0; bicara("Kamu menolak. Dia sedih dan pergi."); menuPangkalan(); });
+                tombol("Tolak", v -> { hitungWanitaSering = 0; menuPangkalan(); bicara("Kamu menolak. Dia sedih dan pergi."); });
                 return;
             } else if (hitungWanitaSering == 2) {
                 pesan += " " + namaPenumpang + " tersenyum malu-malu dan bilang, besok aku order sama kamu lagi ya.";
             }
         }
+
         bersih(); bicara(pesan);
-        tombol("Kembali ke Pangkalan Joyoboyo", v -> menuPangkalan());
-        tombol("Pulang ke Rumah", v -> menuRumah());
+        tombol("Cari Orderan di " + lokasiSekarang, v -> menuPangkalan());
+        if (!lokasiSekarang.equals("Terminal Joyoboyo")) {
+            tombol("Pulang Kosong ke Terminal Joyoboyo", v -> pulangKosong());
+        }
     }
 
     void menuSwalayan() {
@@ -397,8 +627,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     void menuSpbu() {
         bersih(); bicara("SPBU. Bensinmu " + bensin + " liter. Harga 10 ribu per liter.");
         tombol("Kembali", v -> menuUtama());
-        tombol("Beli Bensin 1 Liter", v -> { if (uang >= 10000) { uang -= 10000; bensin++; bicara("Bensin ditambah 1 liter. Sekarang " + bensin + " liter."); } else bicara("Uang tidak cukup."); menuSpbu(); });
-        tombol("Beli Bensin 5 Liter", v -> { if (uang >= 50000) { uang -= 50000; bensin += 5; bicara("Bensin ditambah 5 liter. Sekarang " + bensin + " liter."); } else bicara("Uang tidak cukup."); menuSpbu(); });
+        tombol("Beli Bensin 1 Liter", v -> {
+            if (uang >= 10000) { uang -= 10000; bensin++; menuSpbu(); bicara("Bensin ditambah 1 liter. Sekarang " + bensin + " liter. Uang kamu " + uang + " rupiah."); }
+            else bicara("Uang tidak cukup.");
+        });
+        tombol("Beli Bensin 5 Liter", v -> {
+            if (uang >= 50000) { uang -= 50000; bensin += 5; menuSpbu(); bicara("Bensin ditambah 5 liter. Sekarang " + bensin + " liter. Uang kamu " + uang + " rupiah."); }
+            else bicara("Uang tidak cukup.");
+        });
         tombol("Toilet SPBU, Mandi", v -> bicara("Kamu mandi di toilet SPBU."));
         tombol("Toilet SPBU, Buang Air Besar", v -> bicara("Kamu buang air besar di toilet SPBU."));
     }
@@ -414,9 +650,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             tombol("Jual " + k, v -> {
                 if (garasi.size() <= 1) { bicara("Tidak bisa dijual, itu kendaraan satu-satunya."); return; }
                 garasi.remove(k); uang += 500000;
-                if (kendaraanDipakai.equals(k)) kendaraanDipakai = garasi.get(0);
-                bicara(k + " dijual ke showroom. Kamu menerima 500 ribu rupiah.");
+                if (kendaraanDipakai.equals(k)) {
+                    kendaraanDipakai = garasi.get(0);
+                    pakaiMobil = kendaraanDipakai.contains("Mobil");
+                    kendaraanManual = !kendaraanDipakai.contains("Matic");
+                }
                 menuShowroom();
+                bicara(k + " dijual ke showroom. Kamu menerima 500 ribu rupiah. Uang kamu sekarang " + uang + " rupiah.");
             });
         }
     }
@@ -424,16 +664,25 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     void beliKendaraan(String nama, int harga) {
         if (uang < harga) { bicara("Uang tidak cukup. Harga " + nama + " " + harga + " rupiah."); return; }
         uang -= harga; garasi.add(nama);
-        bicara("Kamu membeli " + nama + ". Kendaraan lama tetap ada di garasi dan bisa dipakai kembali.");
         menuShowroom();
+        bicara("Kamu membeli " + nama + ". Kendaraan lama tetap ada di garasi dan bisa dipakai kembali. Uang kamu sekarang " + uang + " rupiah.");
     }
 
     void menuSerbaguna() {
         bersih(); bicara("Toko serbaguna. Kebutuhan rumah tangga dan elektronik.");
         tombol("Kembali", v -> menuUtama());
-        tombol("Beli Spring Bed 800 Ribu", v -> { if (uang >= 800000) { uang -= 800000; punyaSpringBed = true; bicara("Spring bed dibeli, menggantikan tempat tidur lipat."); } else bicara("Uang tidak cukup."); });
-        tombol("Beli Kulkas 2 Pintu 1 Juta 500 Ribu", v -> { if (uang >= 1500000) { uang -= 1500000; punyaKulkas2 = true; bicara("Kulkas dua pintu dibeli."); } else bicara("Uang tidak cukup."); });
-        tombol("Beli Televisi Besar 1 Juta", v -> { if (uang >= 1000000) { uang -= 1000000; punyaTvBesar = true; bicara("Televisi besar dibeli."); } else bicara("Uang tidak cukup."); });
+        tombol("Beli Spring Bed 800 Ribu", v -> {
+            if (uang >= 800000) { uang -= 800000; punyaSpringBed = true; bicara("Spring bed dibeli, menggantikan tempat tidur lipat. Uang kamu sekarang " + uang + " rupiah."); }
+            else bicara("Uang tidak cukup.");
+        });
+        tombol("Beli Kulkas 2 Pintu 1 Juta 500 Ribu", v -> {
+            if (uang >= 1500000) { uang -= 1500000; punyaKulkas2 = true; bicara("Kulkas dua pintu dibeli. Uang kamu sekarang " + uang + " rupiah."); }
+            else bicara("Uang tidak cukup.");
+        });
+        tombol("Beli Televisi Besar 1 Juta", v -> {
+            if (uang >= 1000000) { uang -= 1000000; punyaTvBesar = true; bicara("Televisi besar dibeli. Uang kamu sekarang " + uang + " rupiah."); }
+            else bicara("Uang tidak cukup.");
+        });
         tombol("Beli Kipas Angin 200 Ribu", v -> beli(200000, "Kipas angin dibeli."));
         tombol("Beli AC 2 Juta", v -> beli(2000000, "AC dibeli, kamar jadi dingin."));
         tombol("Beli Kasur 300 Ribu", v -> beli(300000, "Kasur dibeli."));
@@ -446,6 +695,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     @Override
     protected void onDestroy() {
+        sedangMengemudi = false;
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }
