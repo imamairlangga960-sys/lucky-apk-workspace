@@ -7,6 +7,7 @@ import android.view.View;import android.widget.*;import java.util.*;
 public class MainActivity extends Activity{
 LinearLayout L;TextView T;TextToSpeech S;Handler H=new Handler();
 Random acak=new Random();MediaPlayer latar,efek,mesin;String latarNow="";
+Button btnKunci,btnJas,btnLampu;
 String nK="Imam",nI="Belum menikah",nKu="Mpus",wanita="Putri";
 String nSw="Swalayan Joyoboyo",nToko="Toko Serbaguna Joyoboyo",nSp="SPBU Joyoboyo";
 String nA1="Raka",nA2="Nara",kend="Motor Bebek",tuj="",pen="",jenis="Penumpang Biasa";
@@ -14,10 +15,11 @@ String arahBenar="",persimpangan="",tantang="",lokasi="Jalan Bumi Arjo";
 int uang=1000000,stam=100,lapar=100,jam=5,men=0,hari=0,tgl=1,bulan=0,tahun=2030;
 int bensin=100,kondisi=100,jarak=0,tarif=0,cinta=0,orderSejak=3,vol=90,kec=100;
 int hariHamil=0,jmlAnak=0,gigiMaks=4,maksSpeed=80;
-int volLatar=35,volEfek=100,kecepatan=0,gigi=0,gigiLama=0,jarakTempuh=0,jedaKejadian=0;
+int volLatar=35,volEfek=100,kecepatan=0,gigi=0,gigiLama=0,jedaKejadian=0;
+int jarakMeter=0,tempuhMeter=0,sejakStarter=0;
 boolean menikah,hamil,mauLahir,mesinNyala,hujan,jas,istriIkut,calon,manual=true,mobil;
-boolean springBed,kulkas2,tvBesar,ac,sudahSimpang,diam;
-boolean gasTerkunci,lampuMerah,palangKereta,lampuNyala;
+boolean springBed,kulkas2,tvBesar,ac,sudahSimpang;
+boolean gasTerkunci,lampuMerah,palangKereta,lampuNyala,menunggu;
 ArrayList<String> tas=new ArrayList<>(),kulkas=new ArrayList<>(),
 rak=new ArrayList<>(),lemari=new ArrayList<>(),meja=new ArrayList<>();
 HashSet<String> punyaKend=new HashSet<>(Arrays.asList("Motor Bebek"));
@@ -73,14 +75,16 @@ void say(String t){T.setText(t);if(S!=null){S.setSpeechRate(kec/100f);
 Bundle p=new Bundle();p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,
 Math.min(1f,vol/100f));S.speak(t,0,p,"ojol");}}
 void kosong(){L.removeAllViews();L.addView(T);}
-void btn(String n,View.OnClickListener a){Button x=new Button(this);
+Button btn(String n,View.OnClickListener a){Button x=new Button(this);
 x.setText(n);x.setTextSize(18);x.setOnClickListener(v->{
 efek(n.contains("Kembali")||n.contains("Keluar")?R.raw.suarakembali:R.raw.klik);
-a.onClick(v);});L.addView(x);}
+a.onClick(v);});L.addView(x);return x;}
 String rp(int j){return "Rp"+String.format(Locale.GERMANY,"%,d",j).replace(',','.');}
 String tglTxt(){return hariNama[hari%7]+", "+tgl+" "+blnNama[bulan]+" "+tahun;}
 String jamTxt(){return "Jam "+String.format("%02d.%02d",jam,men)+
 (jam<11?" pagi":jam<15?" siang":jam<19?" sore":" malam");}
+String meterTxt(int m){return m<1000?m+" meter":
+(m/1000)+(m%1000==0?"":"."+(m%1000/100))+" kilometer";}
 void tWkt(int m){men+=m;while(men>=60){men-=60;jam++;
 lapar=Math.max(0,lapar-4);stam=Math.max(0,stam-3);
 if(jam>=24){jam-=24;hariBaru();}}simpan();}
@@ -402,62 +406,72 @@ say("Orderan "+(luarKota?"luar kota":"dalam kota")+" masuk. "+jenis+" "+pen+
 btn("Terima Orderan",v->{efek(R.raw.konfirmasi);
 if(bensin<20){say("Bensin tinggal "+bensin+" persen. Isi di "+nSp+".");return;}
 if(kondisi<15){say("Kondisi kendaraan bahaya. Servis di bengkel.");return;}
-mesinNyala=false;tantang="";jarakTempuh=0;kecepatan=0;gigi=0;gigiLama=0;jedaKejadian=0;
+mesinNyala=false;tantang="";tempuhMeter=0;jarakMeter=jarak*1000;
+kecepatan=0;gigi=0;gigiLama=0;jedaKejadian=0;sejakStarter=0;menunggu=false;
 gasTerkunci=false;lampuMerah=false;palangKereta=false;jas=false;lampuNyala=false;jalan();});
 btn("Tolak, Cari Lagi",v->order(luarKota));
 btn("Kembali",v->pangkalan());}
 void jalan(){kosong();
 latar(hujan?R.raw.hujan:R.raw.suarajalanraya,hujan?"hujan":"jalan");
-if(!diam)say("Penumpang "+jenis+" "+pen+" telah naik. Menuju "+tuj+". Sisa "+jarak+
-" kilometer. Cuaca "+(hujan?"hujan, pakai jas hujan":"panas")+
+say(jenis+" "+pen+" telah naik. Menuju "+tuj+". Sisa "+meterTxt(jarakMeter)+
+". Cuaca "+(hujan?"hujan, pakai jas hujan":"panas")+
 (jam>=19?". Malam, nyalakan lampu.":"."));
-if(!mesinNyala)btn("Starter",v->{mesinNyala=true;kecepatan=0;gigi=0;gigiLama=0;
+btn("Starter",v->{if(mesinNyala)return;
+mesinNyala=true;kecepatan=0;gigi=0;gigiLama=0;sejakStarter=0;
 efek(R.raw.suaramenyalakanmotor);
-mesinS(mobil?R.raw.suaramesinmobil:R.raw.suaramesinmotor);
-say("Brum brum, mesin menyala langsam. Tekan Gas atau Kunci Gas.");jalan2();});
+mesinS(mobil?R.raw.suaramesinmobil:R.raw.suaramesinmotor);});
 btn("Gas",v->gas());
-btn(gasTerkunci?"Lepas Kunci Gas":"Kunci Gas",v->kunciGas());
+btnKunci=btn("Kunci Gas",v->kunciGas());
 btn("Belok Kiri",v->belok("kiri"));
 btn("Belok Kanan",v->belok("kanan"));
 btn("Luruskan Kemudi",v->belok("lurus"));
-btn(jas?"Lepas Jas Hujan":"Pakai Jas Hujan",v->{
+btnJas=btn("Pakai Jas Hujan",v->{
 if(!jas&&!hujan){say("Tidak hujan, jas hujan belum perlu dipakai.");return;}
-jas=!jas;say(jas?"Jas hujan dipakai. Aman dari hujan.":"Jas hujan dilepas.");
-jalan2();});
-btn("Dengar Jarak Tempuh",v->say("Sudah menempuh perjalanan "+jarakTempuh+
-" kilometer. Sisa "+jarak+" kilometer lagi ke "+tuj+
+jas=!jas;btnJas.setText(jas?"Lepas Jas Hujan":"Pakai Jas Hujan");
+say(jas?"Jas hujan dipakai. Aman dari hujan.":"Jas hujan dilepas.");});
+btn("Dengar Jarak Tempuh",v->say("Sudah menempuh perjalanan "+meterTxt(tempuhMeter)+
+". Sisa "+meterTxt(jarakMeter)+" lagi ke "+tuj+
 ". Kecepatan "+kecepatan+" kilometer per jam"+(manual?", gigi "+gigi:"")+
 ". Cuaca "+(hujan?"hujan":"panas")+". Bensin "+bensin+" persen."));
 btn("Dengar Lampu Merah dan Rel Kereta",v->say(
-lampuMerah?"Di depan lampu merah, berhenti dulu.":
-palangKereta?"Di depan rel kereta api, palang turun, kereta mau lewat, tunggu.":
+lampuMerah?"Di depan lampu merah, injak Rem buat berhenti.":
+palangKereta?"Di depan rel kereta api, palang turun, injak Rem buat berhenti.":
 "Tidak ada lampu merah dan tidak ada rel kereta api di depan. Jalan lancar."));
-btn(lampuNyala?"Matikan Lampu":"Nyalakan Lampu",v->{lampuNyala=!lampuNyala;
-say(lampuNyala?"Lampu menyala. Jalan terang.":"Lampu dimatikan.");jalan2();});
+btnLampu=btn("Nyalakan Lampu",v->{lampuNyala=!lampuNyala;
+btnLampu.setText(lampuNyala?"Matikan Lampu":"Nyalakan Lampu");
+say(lampuNyala?"Lampu menyala. Jalan terang.":"Lampu dimatikan.");});
 btn("Ngobrol Sama Penumpang",v->ngobrol());
-btn("Klakson",v->{efek(R.raw.suaraklakson);say("Tin tin.");});
-btn("Rem",v->{gasTerkunci=false;kecepatan=0;gigi=0;gigiLama=0;aturSuaraMesin();
-stopMesin();mesinNyala=false;say("Rem. Berhenti, kunci gas lepas.");jalan2();});}
-void jalanTanpaSuara(){String t=T.getText().toString();diam=true;jalan();diam=false;T.setText(t);}
-void jalan2(){jalanTanpaSuara();}
+btn("Klakson",v->efek(R.raw.suaraklakson));
+btn("Rem",v->rem());}
+void rem(){gasTerkunci=false;if(btnKunci!=null)btnKunci.setText("Kunci Gas");
+kecepatan=0;gigi=0;gigiLama=0;sejakStarter=0;aturSuaraMesin();
+if((lampuMerah||palangKereta)&&!menunggu){menunggu=true;
+say(lampuMerah?"Berhenti di lampu merah. Mesin tetap menyala langsam. Tunggu lampu hijau.":
+"Berhenti di palang kereta api. Mesin tetap menyala langsam. Tunggu kereta lewat.");
+H.postDelayed(()->{menunggu=false;
+if(lampuMerah){lampuMerah=false;say("Lampu hijau. Gas lagi.");}
+else if(palangKereta){palangKereta=false;
+say("Kereta sudah lewat, palang naik. Gas lagi.");}},8000);}
+else say("Rem. Berhenti. Mesin tetap menyala langsam.");}
 void kunciGas(){if(!mesinNyala){say("Starter dulu baru kunci gas.");return;}
 gasTerkunci=!gasTerkunci;
+btnKunci.setText(gasTerkunci?"Lepas Kunci Gas":"Kunci Gas");
 say(gasTerkunci?"Gas dikunci, kendaraan melaju sendiri. "+
 "Tekan Lepas Kunci Gas atau Rem buat berhenti.":"Kunci gas dilepas.");
-jalan2();if(gasTerkunci)H.postDelayed(this::gasTerkunciJalan,2000);}
+if(gasTerkunci)H.postDelayed(this::gasTerkunciJalan,2000);}
 void gasTerkunciJalan(){if(!gasTerkunci||!mesinNyala)return;
-gas();if(gasTerkunci&&jarak>0&&mesinNyala)
+gas();if(gasTerkunci&&jarakMeter>0&&mesinNyala)
 H.postDelayed(this::gasTerkunciJalan,2000);}
 void belok(String a){
 if(!tantang.isEmpty()){if(a.equals(tantang)){
 say("Belok "+a+". Benar, lanjut Gas.");tantang="";}
-else say("Salah belok. Harusnya belok "+tantang+".");jalan2();return;}
+else say("Salah belok. Harusnya belok "+tantang+".");return;}
 if(!persimpangan.isEmpty()&&!sudahSimpang){
 if(a.equals(arahBenar)){sudahSimpang=true;
 say("Belok "+a+" di "+persimpangan+". Benar, lanjut ke "+tuj+".");}
 else say("Salah belok di "+persimpangan+". Harusnya "+arahBenar+". Putar balik.");
-jalan2();return;}
-say("Belok "+a+".");jalan2();}
+return;}
+say("Belok "+a+".");}
 void ngobrol(){if(calon&&!menikah){cinta=Math.min(100,cinta+5);
 String[] ob={"Dia tersenyum, enak ya diantar sama Mas.","Dia cerita pekerjaannya.",
 "Dia tertawa dengar cerita Mas.","Dia bilang kalau order lagi maunya sama Mas.",
@@ -468,64 +482,70 @@ else if(jenis.equals("Turis"))say("Turis tanya wisata Surabaya.");
 else if(jenis.equals("Orang Kantoran Buru-Buru"))say("Cepat ya Mas, ada rapat.");
 else if(jenis.equals("Orang Tua"))say("Pelan-pelan saja Nak.");
 else say(pen+" bilang terima kasih Mas "+nK+".");}
+int gigiDariJarak(){if(!manual)return 0;
+if(sejakStarter<500)return 1;
+if(sejakStarter<1250)return 2;
+if(sejakStarter<2250)return 3;
+if(sejakStarter<3500)return Math.min(gigiMaks,4);
+if(sejakStarter<5000)return Math.min(gigiMaks,5);
+return gigiMaks;}
 void gas(){if(!mesinNyala){say("Mesin belum menyala, Starter dulu.");return;}
-if(lampuMerah){say("Lampu merah, berhenti dulu.");return;}
-if(palangKereta){say("Rel kereta api, palang turun, tunggu kereta lewat.");return;}
-if(!tantang.isEmpty()){gasTerkunci=false;
+if(menunggu){say(lampuMerah?"Masih lampu merah, tunggu lampu hijau.":
+"Palang kereta masih turun, tunggu kereta lewat.");return;}
+if(lampuMerah){gasTerkunci=false;btnKunci.setText("Kunci Gas");
+tilang("menerobos lampu merah");return;}
+if(palangKereta){gasTerkunci=false;btnKunci.setText("Kunci Gas");
+tilang("menerobos palang pintu kereta api");return;}
+if(!tantang.isEmpty()){gasTerkunci=false;btnKunci.setText("Kunci Gas");
 say("Belok "+tantang+" dulu baru Gas.");return;}
-tWkt(5);jarak--;jarakTempuh++;
+tWkt(1);jarakMeter-=250;tempuhMeter+=250;sejakStarter+=250;
 if(jedaKejadian>0)jedaKejadian--;
-kecepatan=Math.min(maksSpeed,kecepatan+20);
-gigi=manual?Math.min(gigiMaks,1+kecepatan/25):0;
-aturSuaraMesin();
-bensin=Math.max(0,bensin-1);kondisi=Math.max(0,kondisi-1);
-stam=Math.max(0,stam-1);
-if(jarak<=0){sampai();return;}
-if(tuj.contains("Pacitan")&&jarak<=85&&acak.nextInt(100)<40){
+kecepatan=Math.min(maksSpeed,kecepatan+10);
+gigi=gigiDariJarak();aturSuaraMesin();
+if(tempuhMeter%1000==0){bensin=Math.max(0,bensin-1);
+kondisi=Math.max(0,kondisi-1);stam=Math.max(0,stam-1);}
+if(jarakMeter<=0){sampai();return;}
+if(tuj.contains("Pacitan")&&jarakMeter<=85000&&acak.nextInt(100)<20){
 tantang=acak.nextBoolean()?"kiri":"kanan";gasTerkunci=false;
+btnKunci.setText("Kunci Gas");
 say("Waspada, dari Trenggalek ke Pacitan "+
 (acak.nextBoolean()?"jalan naik, tanjakan curam":"jalan turun, turunan curam")+
 " dan berbelok belok. Tikungan tajam ke "+tantang+
-". Belok "+tantang+" dulu baru Gas. Sisa "+jarak+" kilometer.");
-jalan2();return;}
-int k=jedaKejadian>0?99:acak.nextInt(30);
-if(k<=3)jedaKejadian=15;
+". Belok "+tantang+" dulu baru Gas. Sisa "+meterTxt(jarakMeter)+".");
+return;}
+int k=jedaKejadian>0?99:acak.nextInt(60);
+if(k<=3)jedaKejadian=60;
 if(k==0){String[] r={"mobil mogok","pohon tumbang","gerobak bakso","truk parkir",
 "jalan berlubang besar","kucing menyeberang","becak berhenti","tumpukan pasir"};
 say("Hati hati, rintangan di depan ada "+r[acak.nextInt(r.length)]+
-". Pelan pelan. Sudah menempuh "+jarakTempuh+" kilometer, sisa "+jarak+" kilometer.");
-jalan2();return;}
-if(k==1){lampuMerah=true;kecepatan=0;gigi=0;gigiLama=0;gasTerkunci=false;
-aturSuaraMesin();kosong();stopMesin();mesinNyala=false;
-say("Rintangan, di depan ada lampu merah. Berhenti, tunggu lampu hijau.");
-H.postDelayed(()->{lampuMerah=false;
-say("Lampu hijau. Starter lagi.");jalan2();},8000);return;}
-if(k==2){palangKereta=true;kecepatan=0;gigi=0;gigiLama=0;gasTerkunci=false;
-aturSuaraMesin();kosong();stopMesin();mesinNyala=false;
-say("Rintangan, di depan ada rel kereta api. Palang kereta turun, kereta mau lewat, tunggu.");
-H.postDelayed(()->{palangKereta=false;
-say("Kereta sudah lewat, palang naik. Starter lagi.");jalan2();},10000);return;}
+". Pelan pelan. Sudah menempuh "+meterTxt(tempuhMeter)+
+", sisa "+meterTxt(jarakMeter)+".");return;}
+if(k==1){lampuMerah=true;gasTerkunci=false;btnKunci.setText("Kunci Gas");
+say("Di depan ada lampu merah, 200 meter lagi. Injak Rem buat berhenti.");
+return;}
+if(k==2){palangKereta=true;gasTerkunci=false;btnKunci.setText("Kunci Gas");
+say("Di depan ada palang pintu kereta api, 200 meter lagi. Injak Rem buat berhenti.");
+return;}
 if(k==3){String alasan;
 if(kecepatan>60)alasan="kecepatan terlalu kencang, "+kecepatan+" kilometer per jam";
 else if(hujan&&!jas)alasan="hujan tidak pakai jas hujan";
 else if(jam>=19&&!lampuNyala)alasan="malam tidak nyalakan lampu";
 else alasan="surat kendaraan diperiksa";
 tilang(alasan);return;}
-jalanTanpaSuara();
 if(manual&&gigi!=gigiLama){gigiLama=gigi;say("Gigi "+gigi+".");}
-else if(jarakTempuh%5==0)say("Sudah menempuh "+jarakTempuh+
-" kilometer, sisa "+jarak+" kilometer. Cuaca "+(hujan?"hujan":"panas")+".");}
-void tilang(String alasan){kosong();gasTerkunci=false;kecepatan=0;gigi=0;gigiLama=0;
-stopMesin();mesinNyala=false;
+else if(tempuhMeter%1000==0)say("Sudah menempuh "+meterTxt(tempuhMeter)+
+", sisa "+meterTxt(jarakMeter)+". Cuaca "+(hujan?"hujan":"panas")+".");}
+void tilang(String alasan){gasTerkunci=false;kecepatan=0;gigi=0;gigiLama=0;
+sejakStarter=0;aturSuaraMesin();
 say("Diberhentikan polisi. Alasannya "+alasan+". Proses tilang, tunggu 1 menit.");
-H.postDelayed(()->{uang-=50000;simpan();
-say("Tilang selesai. Denda Rp50.000. Uang sekarang "+rp(uang)+". Starter lagi.");
-jalan2();},60000);}
+H.postDelayed(()->{uang-=50000;lampuMerah=false;palangKereta=false;simpan();
+say("Tilang selesai. Denda Rp50.000. Uang sekarang "+rp(uang)+
+". Mesin masih menyala, Gas lagi.");},60000);}
 void sampai(){kosong();gasTerkunci=false;kecepatan=0;gigi=0;gigiLama=0;
 stopMesin();mesinNyala=false;lokasi=tuj;
 uang+=tarif;efek(R.raw.suara_pembayaran);
 if(calon)orderSejak=0;else orderSejak++;simpan();
-say("Sampai di "+tuj+". Sudah menempuh "+jarakTempuh+" kilometer. "+
+say("Sampai di "+tuj+". Sudah menempuh "+meterTxt(tempuhMeter)+". "+
 pen+" turun bayar "+rp(tarif)+". Uang sekarang "+rp(uang)+". "+jamTxt()+".");
 if(calon&&!menikah&&cinta>=100)btn("Lamar "+wanita,v->lamar());
 btn("Ambil Order Lagi",v->pangkalan());
