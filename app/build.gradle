@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.osojeksurabaya'
+    namespace 'com.balapnusantara'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.osojeksurabaya"
+        applicationId "com.balapnusantara"
         minSdk 24
         targetSdk 34
-        versionCode 17
-        versionName "0.0.1.7"
+        versionCode 11
+        versionName "0.0.1"
     }
 
     buildTypes {
