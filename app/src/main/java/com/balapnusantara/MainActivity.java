@@ -92,15 +92,18 @@ ScrollView g=new ScrollView(this);L=new LinearLayout(this);
 L.setOrientation(1);L.setPadding(40,40,40,40);
 T=new TextView(this);T.setTextSize(20);L.addView(T);g.addView(L);setContentView(g);
 S=new TextToSpeech(this,s->{S.setLanguage(new Locale("id","ID"));
-latar(R.raw.suarapembukaan_game,"pembukaan");
+latar(raw("suarapembukaan_game"),"pembukaan");
 if(pertama)aturan();else menuUtama();});}
-void latar(int id,String n){if(n.equals(latarNow))return;latarNow=n;
+int raw(String n){return getResources().getIdentifier(n,"raw",getPackageName());}
+void latar(int id,String n){if(id==0||n.equals(latarNow))return;latarNow=n;
 if(latar!=null){latar.stop();latar.release();}latar=MediaPlayer.create(this,id);
 if(latar!=null){latar.setLooping(true);
 latar.setVolume(volLatar/100f,volLatar/100f);latar.start();}}
-void efek(int id){if(efek!=null)efek.release();efek=MediaPlayer.create(this,id);
+void efek(int id){if(id==0)return;if(efek!=null)efek.release();
+efek=MediaPlayer.create(this,id);
 if(efek!=null){efek.setVolume(volEfek/100f,volEfek/100f);efek.start();}}
-void mesinS(){stopMesin();mesin=MediaPlayer.create(this,R.raw.suaramesinmobil);
+void mesinS(){stopMesin();int id=raw("suaramesinmobil");if(id==0)return;
+mesin=MediaPlayer.create(this,id);
 if(mesin!=null){mesin.setLooping(true);mesin.start();aturMesin();}}
 void aturMesin(){if(mesin==null)return;try{
 float nada=0.7f+(kecepatan/(float)Math.max(1,maksSpeed))*1.4f;
@@ -122,7 +125,7 @@ Math.min(1f,vol/100f));S.speak(t,0,p,"balap");}}
 void kosong(){L.removeAllViews();L.addView(T);}
 Button btn(String n,View.OnClickListener a){Button x=new Button(this);
 x.setText(n);x.setTextSize(18);x.setOnClickListener(v->{
-efek(n.contains("Kembali")||n.contains("Keluar")?R.raw.suarakembali:R.raw.klik);
+efek(n.contains("Kembali")||n.contains("Keluar")?raw("suarakembali"):raw("klik"));
 a.onClick(v);});L.addView(x);return x;}
 String rp(int j){return "Rp"+String.format(Locale.GERMANY,"%,d",j).replace(',','.');}
 String tglTxt(){return hariNama[hari%7]+", "+tgl+" "+blnNama[bulan]+" "+tahun;}
@@ -212,7 +215,7 @@ say("Kamu pilih "+m+". Wilayah awal random, kamu mulai di "+kota+", "+pulau+
 ", di "+jalan+". "+tglTxt()+". "+jamTxt()+". Uang "+rp(uang)+
 ". Blacklist berikutnya nomor 21, "+bl(21)[1]+", ada di "+bl(21)[3]+", "+bl(21)[4]+".");}
 void menuUtama(){kosong();stopMesin();stopTurun();gasTerkunci=false;mesinNyala=false;
-latar(hujan?R.raw.hujan:R.raw.suarajalanraya,hujan?"hujan":"jalan");simpan();
+latar(hujan?raw("hujan"):raw("suarajalanraya"),hujan?"hujan":"jalan");simpan();
 say("Balap Liar Nusantara. Halo "+nama+". Kamu ada di "+kota+", "+pulau+", "+jalan+
 ". "+tglTxt()+". "+jamTxt()+". Mobil "+mobil+", maksimal "+maksSpeed+
 ". Uang "+rp(uang)+". Stamina "+stam+", lapar "+lapar+", bensin "+bensin+
@@ -253,7 +256,7 @@ else{jarakMeter=(3+acak.nextInt(5))*1000;lawanMeter=0;posisi=2;
 tujuan="finish "+jenis;}
 jalan(); }
 void jalan(){kosong();
-latar(hujan?R.raw.hujan:R.raw.suarajalanraya,hujan?"hujan":"jalan");
+latar(hujan?raw("hujan"):raw("suarajalanraya"),hujan?"hujan":"jalan");
 String[] x=bl(blacklistKe);
 say((mode.equals("bebas")?"Mengemudi bebas di "+kota+", "+pulau+". Kamu ada di "+jalan+".":
 mode.equals("blacklist")?"Lawan Blacklist nomor "+x[0]+" "+x[1]+" mobil "+x[2]+
@@ -263,7 +266,7 @@ mode.equals("blacklist")?"Lawan Blacklist nomor "+x[0]+" "+x[1]+" mobil "+x[2]+
 " Cuaca "+(hujan?"hujan":"panas")+". Starter dulu.");
 btn("Starter",v->{if(mesinNyala)return;mesinNyala=true;
 kecepatan=0;gigi=0;gigiLama=0;sejakStarter=0;
-efek(R.raw.suaramenyalakanmotor);mesinS();});
+efek(raw("suaramenyalakanmotor"));mesinS();});
 btn("Gas",v->gas());
 btnKunci=btn("Kunci Gas",v->kunciGas());
 btn("Belok Kiri",v->belok("kiri"));
@@ -272,7 +275,7 @@ btn("Luruskan Kemudi",v->belok("lurus"));
 btn("Nitro",v->nitroGas());
 btn("Speedbreaker Slow Motion",v->speedbreaker());
 btn("Dengar Posisi dan Jarak",v->dengarPosisi());
-btn("Klakson",v->efek(R.raw.suaraklakson));
+btn("Klakson",v->efek(raw("suaraklakson")));
 btn("Rem",v->rem());
 btn("Rem Pakem",v->remPakem());
 if(mode.equals("bebas"))btn("Berhenti, Kembali ke Menu Utama",v->menuUtama());}
@@ -355,7 +358,7 @@ if(k!=null)jalan=k[2+acak.nextInt(4)];}
 if(bensin<=0){gasTerkunci=false;say("Bensin habis. Cari SPBU.");return;}
 if(stam<=0){gasTerkunci=false;
 say("Sudah ngantuk, stamina habis. Cari garasi atau hotel buat tidur.");return;}
-if(!mode.equals("bebas")&&jarakMeter<=0){finish();return;}
+if(!mode.equals("bebas")&&jarakMeter<=0){selesaiBalap();return;}
 if(mode.equals("bebas")&&jarakMeter<=0){jarakMeter=10000;tempuhMeter=0;}
 int k=jedaKejadian>0?99:acak.nextInt(50);
 if(k<=4)jedaKejadian=50;
@@ -393,12 +396,12 @@ else if(tempuhMeter%1000==0)say("Kamu ada di "+jalan+", "+kota+
 else if(!mode.equals("bebas")&&jarakMeter<=500&&jarakMeter%250==0)
 say("Sisa "+meterTxt(jarakMeter)+" lagi finish.");
 if(!gasTerkunci)jadwalTurun(2000);}
-void finish(){kosong();stopTurun();gasTerkunci=false;kecepatan=0;gigi=0;
+void selesaiBalap(){kosong();stopTurun();gasTerkunci=false;kecepatan=0;gigi=0;
 stopMesin();mesinNyala=false;
 boolean menang=tempuhMeter>=lawanMeter-1000||acak.nextInt(100)<55+upgrade;
 if(mode.equals("blacklist")){
 if(menang){String[] x=bl(blacklistKe);int hadiah=2000000+acak.nextInt(3000001);
-uang+=hadiah;menangSyarat=0;tantanganSyarat=0;efek(R.raw.suara_pembayaran);
+uang+=hadiah;menangSyarat=0;tantanganSyarat=0;efek(raw("suara_pembayaran"));
 say("Menang lawan Blacklist nomor "+x[0]+" "+x[1]+" di "+kota+
 ". Hadiah "+rp(hadiah)+". Pilih hadiah tambahan satu dari tiga.");
 btn("Pilih Uang Bonus Rp1.000.000",v->{uang+=1000000;simpan();naikBlacklist();});
@@ -416,7 +419,7 @@ else if(jenisBalap.equals("Drag")||jenisBalap.equals("Drift"))
 hadiah=200000+acak.nextInt(300001);
 else hadiah=250000+acak.nextInt(350001);
 if(menang){uang+=hadiah;menangSyarat=Math.min(3,menangSyarat+1);
-efek(R.raw.suara_pembayaran);
+efek(raw("suara_pembayaran"));
 say("Menang balapan "+jenisBalap+" di "+kota+". Hadiah "+rp(hadiah)+
 ". Menang syarat Blacklist "+menangSyarat+" dari 3. Uang "+rp(uang)+".");}
 else{uang+=50000;say("Kalah balapan "+jenisBalap+". Dapat Rp50.000.");}
@@ -432,7 +435,7 @@ String[] x=bl(blacklistKe);
 say("Naik tingkat. Blacklist berikutnya nomor "+x[0]+" "+x[1]+
 ", mobil "+x[2]+", ada di "+x[3]+", "+x[4]+".");
 btn("Menu Utama",v->menuUtama());}
-void bengkel(){kosong();latar(R.raw.suaradalamsualayan,"toko");
+void bengkel(){kosong();latar(raw("suaradalamsualayan"),"toko");
 say("Masuk Bengkel Modifikasi di "+kota+". Sparepart lengkap, mentok 1 juta. Uang "+rp(uang)+
 ". Kondisi mobil "+kondisi+" persen.");
 btn("Modifikasi Mesin",v->menuSpare("Mesin",mesinB));
@@ -445,7 +448,7 @@ void menuSpare(String judul,String[][] daftar){kosong();
 say(judul+". Uang "+rp(uang)+". Pilih sparepart, narator bacakan harga dan gunanya.");
 for(String[] b:daftar){int h=Integer.parseInt(b[1]);
 btn(b[0]+" "+rp(h),v->{if(uang<h){say("Uang tidak cukup buat "+b[0]+".");return;}
-uang-=h;tWkt(15);sparepart.add(b[0]);efek(R.raw.pengambilanitem);
+uang-=h;tWkt(15);sparepart.add(b[0]);efek(raw("pengambilanitem"));
 if(b[0].contains("Tingkat 3")){upgrade+=10;maksSpeed+=10;}
 else if(b[0].contains("Tingkat 2")){upgrade+=5;maksSpeed+=5;}
 else if(b[0].contains("Tingkat 1")){upgrade+=2;maksSpeed+=2;}
@@ -460,13 +463,13 @@ btn("Kembali ke Bengkel",v->bengkel());}
 void spbu(){kosong();say("Di SPBU "+kota+". Bensin "+bensin+" persen, nitro "+nitro+
 " persen. Uang "+rp(uang)+".");
 btn("Isi Bensin Penuh Rp100.000",v->{if(uang<100000){say("Uang tidak cukup.");return;}
-uang-=100000;bensin=100;efek(R.raw.pengisianbahanbakarselesai);simpan();spbu();
+uang-=100000;bensin=100;efek(raw("pengisianbahanbakarselesai"));simpan();spbu();
 say("Pengisian bahan bakar selesai. Bensin penuh.");});
 btn("Isi Nitro Penuh Rp100.000",v->{if(uang<100000){say("Uang tidak cukup.");return;}
 uang-=100000;nitro=100;simpan();spbu();say("Nitro penuh.");});
 btn("Keluar SPBU, Mengemudi Lagi",v->mulaiJalan("bebas",""));
 btn("Ke Menu Utama",v->menuUtama());}
-void showroom(){kosong();latar(R.raw.suaradalamsualayan,"toko");
+void showroom(){kosong();latar(raw("suaradalamsualayan"),"toko");
 say("Showroom Mobil di "+kota+". Mobil mentok 20 juta. Uang "+rp(uang)+".");
 for(String[] m:mobilL)btn(m[0]+", Maksimal "+m[1]+", "+rp(Integer.parseInt(m[2])),
 v->detailMobil(m));
@@ -477,20 +480,20 @@ say(m[0]+", maksimal "+m[1]+" kilometer per jam, harga "+rp(h)+
 (punya?". Sudah punya.":". Belum punya."));
 btn("Beli "+m[0],v->{if(punya){say("Sudah punya.");return;}
 if(uang<h){say("Uang belum cukup.");return;}
-uang-=h;punyaMobil.add(m[0]);efek(R.raw.pengambilanitem);simpan();
+uang-=h;punyaMobil.add(m[0]);efek(raw("pengambilanitem"));simpan();
 detailMobil(m);say(m[0]+" dibeli, masuk garasi.");});
 btn("Jual "+m[0],v->{if(!punya){say("Belum punya.");return;}
-punyaMobil.remove(m[0]);uang+=h*7/10;efek(R.raw.suara_pembayaran);simpan();
+punyaMobil.remove(m[0]);uang+=h*7/10;efek(raw("suara_pembayaran"));simpan();
 detailMobil(m);say(m[0]+" dijual dapat "+rp(h*7/10)+".");});
 if(punya)btn("Pakai "+m[0],v->{mobil=m[0];
 maksSpeed=Integer.parseInt(m[1])+upgrade;simpan();menuUtama();
 say("Sekarang pakai "+mobil+", maksimal "+maksSpeed+".");});
 btn("Kembali ke Showroom",v->showroom());}
-void garasi(){kosong();latar(R.raw.suaradalamrumah,"rumah");
+void garasi(){kosong();latar(raw("suaradalamrumah"),"rumah");
 say("Garasi Safe House di "+kota+". Mobil kamu: "+String.join(", ",punyaMobil)+
 ". Sedang pakai "+mobil+". Bintang polisi "+bintang+".");
 btn("Tidur Semalam, Bangun Pagi",v->{jam=6;men=0;hariBaru();stam=100;lapar=70;
-bintang=0;efek(R.raw.jinggelpagi);simpan();garasi();
+bintang=0;efek(raw("jinggelpagi"));simpan();garasi();
 say("Tidur di garasi. Bangun pagi. "+tglTxt()+". "+jamTxt()+
 ". Stamina penuh, bintang polisi hilang.");});
 btn("Istirahat 2 Jam",v->{tWkt(120);stam=Math.min(100,stam+40);
@@ -502,7 +505,7 @@ simpan();garasi();say("Sekarang pakai "+mobil+", maksimal "+maksSpeed+".");});
 btn("Simpan Profile",v->{simpan();say("Profile tersimpan di garasi.");});
 btn("Keluar Garasi, Mengemudi",v->mulaiJalan("bebas",""));
 btn("Ke Menu Utama",v->menuUtama());}
-void hotel(){kosong();latar(R.raw.suaradalamsualayan,"toko");
+void hotel(){kosong();latar(raw("suaradalamsualayan"),"toko");
 say("Hotel di "+kota+", "+pulau+". Uang "+rp(uang)+". Stamina "+stam+".");
 btn("Hotel Kecil Tidur Semalam Rp100.000",v->tidurHotel(100000,80));
 btn("Hotel Sedang Tidur Semalam Rp250.000",v->tidurHotel(250000,100));
@@ -522,10 +525,10 @@ btn("Keluar Hotel, Mengemudi",v->mulaiJalan("bebas",""));
 btn("Ke Menu Utama",v->menuUtama());}
 void tidurHotel(int h,int st){if(uang<h){say("Uang tidak cukup.");return;}
 uang-=h;jam=6;men=0;hariBaru();stam=st;lapar=h>=500000?100:70;bintang=0;
-efek(R.raw.jinggelpagi);simpan();hotel();
+efek(raw("jinggelpagi"));simpan();hotel();
 say("Tidur di hotel, parkir aman polisi tidak masuk. Bangun pagi. "+
 tglTxt()+". Stamina "+stam+", bintang polisi hilang.");}
-void warung(){kosong();latar(R.raw.suaradalamsualayan,"toko");
+void warung(){kosong();latar(raw("suaradalamsualayan"),"toko");
 say("Warung Makan di "+kota+". Uang "+rp(uang)+", lapar "+lapar+".");
 String[][] menu={{"Nasi Rawon","20000"},{"Soto Lamongan","15000"},
 {"Nasi Campur","15000"},{"Ayam Goreng","18000"},{"Mie Goreng","13000"},
@@ -533,7 +536,7 @@ String[][] menu={{"Nasi Rawon","20000"},{"Soto Lamongan","15000"},
 for(String[] m:menu){int h=Integer.parseInt(m[1]);
 btn(m[0]+" "+rp(h),v->{if(uang<h){say("Uang tidak cukup.");return;}
 uang-=h;tWkt(30);lapar=100;stam=Math.min(100,stam+10);
-efek(R.raw.pengambilanitem);simpan();warung();
+efek(raw("pengambilanitem"));simpan();warung();
 say(m[0]+" dimakan diminum. Kenyang.");});}
 btn("Keluar Warung, Mengemudi",v->mulaiJalan("bebas",""));
 btn("Ke Menu Utama",v->menuUtama());}
@@ -560,17 +563,17 @@ if(uang<h){say("Uang tidak cukup buat tiket pesawat "+rp(h)+".");return;}
 uang-=h;kota=k[0];pulau=k[1];jalan=k[2];tWkt(180);bintang=0;simpan();menuUtama();
 say("Naik pesawat, mobil dikirim kargo. Selamat datang di "+kota+", "+pulau+
 ". Kamu ada di "+jalan+". "+jamTxt()+".");}
-void atur(){kosong();efek(R.raw.bukamenu);
+void atur(){kosong();efek(raw("bukamenu"));
 say("Pengaturan. Nama pemain, backsound, volume backsound "+volLatar+
 ", volume efek "+volEfek+", volume TTS "+vol+", kecepatan TTS "+kec+".");
 TextView t=new TextView(this);t.setText("Nama pemain");t.setTextSize(18);L.addView(t);
 EditText e=new EditText(this);e.setText(nama);e.setTextSize(18);L.addView(e);
 btn("Simpan Nama Pemain",v->{nama=e.getText().toString();
-efek(R.raw.konfirmasi);simpan();say("Nama pemain disimpan, "+nama+".");});
+efek(raw("konfirmasi"));simpan();say("Nama pemain disimpan, "+nama+".");});
 btn("Ganti Suara Backsound",v->{backsound=(backsound+1)%3;latarNow="";
-if(backsound==0)latar(R.raw.suarajalanraya,"jalan");
-else if(backsound==1)latar(R.raw.suarapembukaan_game,"pembukaan");
-else latar(R.raw.suaradalamsualayan,"toko");
+if(backsound==0)latar(raw("suarajalanraya"),"jalan");
+else if(backsound==1)latar(raw("suarapembukaan_game"),"pembukaan");
+else latar(raw("suaradalamsualayan"),"toko");
 say("Backsound diganti.");});
 btn("Volume Backsound Kurang",v->{volLatar=Math.max(0,volLatar-10);
 if(latar!=null)latar.setVolume(volLatar/100f,volLatar/100f);simpan();
@@ -579,9 +582,9 @@ btn("Volume Backsound Tambah",v->{volLatar=Math.min(100,volLatar+10);
 if(latar!=null)latar.setVolume(volLatar/100f,volLatar/100f);simpan();
 say("Volume backsound "+volLatar+" persen.");});
 btn("Volume Efek Kurang",v->{volEfek=Math.max(0,volEfek-10);simpan();
-efek(R.raw.klik);say("Volume efek "+volEfek+" persen.");});
+efek(raw("klik"));say("Volume efek "+volEfek+" persen.");});
 btn("Volume Efek Tambah",v->{volEfek=Math.min(100,volEfek+10);simpan();
-efek(R.raw.klik);say("Volume efek "+volEfek+" persen.");});
+efek(raw("klik"));say("Volume efek "+volEfek+" persen.");});
 btn("Volume TTS 30 Persen",v->{vol=30;simpan();say("Volume TTS 30 persen.");});
 btn("Volume TTS 60 Persen",v->{vol=60;simpan();say("Volume TTS 60 persen.");});
 btn("Volume TTS 90 Persen",v->{vol=90;simpan();say("Volume TTS 90 persen.");});
